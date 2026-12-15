@@ -2,8 +2,8 @@ import React from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import { BookOpen, Target, ShieldCheck } from 'lucide-react';
 import GuestLayout from '../Layouts/GuestLayout';
-// import TactileButton from '../Components/UI/TactileButton';
-// import WovenDivider from '../Components/UI/WovenDivider';
+import TactileButton from '../Components/UI/TactileButton';
+import WovenDivider from '../Components/UI/WovenDivider';
 
 export default function Welcome() {
   const { auth } = usePage().props;
@@ -35,9 +35,9 @@ export default function Welcome() {
           Pelajaran singkat, latihan interaktif, evaluasi bagian, dan rekomendasi remedial adaptif untuk pemula Bahasa Pasan di Ratahan.
         </p>
 
-        {/* <div className="my-5">
+        <div className="my-5">
           <WovenDivider />
-        </div> */}
+        </div>
 
         {user ? (
           <div className="w-full max-w-md">
