@@ -3632,7 +3632,7 @@ class SectionOneContentSeeder extends Seeder
                     $exerciseActivity = $lesson->activities()->create([
                         'activity_type' => ActivityType::Exercise,
                         'title' => $segment['exercise_title'],
-                        'instruction' => 'Jawab seluruh 3 soal latihan berikut sebelum melanjutkan.',
+                        'instruction' => 'Pilih atau susun jawaban yang paling tepat.',
                         'order_number' => $activityOrder++,
                         'is_required' => true,
                     ]);
@@ -3711,7 +3711,7 @@ class SectionOneContentSeeder extends Seeder
                 'objective' => "Pelajar mampu membedakan kata ganti tunggal dan kata ganti jamak orang pertama ('i kami' vs 'i kite').",
                 'segments' => [
                     [
-                        'material_title' => "Kartu Materi 1: Kata Ganti Tunggal & Sandang 'i'",
+                        'material_title' => "Kata Ganti Tunggal & Sandang 'i'",
                         'material_content' => "Dalam bahasa Ratahan, kata ganti orang selalu diawali kata sandang 'i'. Khusus 'i ya'' (aku), huruf 'i' sering luluh menjadi ya'.",
                         'material_explanation' => "Catatan Baca: Tanda petik (') pada ya' dibaca sebagai henti singkat (glotal).",
                         'vocabularies' => [
@@ -3723,7 +3723,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => "i ya'", 'indonesian_translation' => 'aku / saya'],
                             ['pasan_text' => 'i se', 'indonesian_translation' => 'ia / dia'],
                         ],
-                        'exercise_title' => 'Latihan 1.1A: Kata Ganti Tunggal',
+                        'exercise_title' => 'Latihan Kata Ganti Tunggal',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -3773,7 +3773,7 @@ class SectionOneContentSeeder extends Seeder
                         ],
                     ],
                     [
-                        'material_title' => "Kartu Materi 2: Kata Ganti 'i kami' & 'i kite'",
+                        'material_title' => "Kata Ganti 'i kami' & 'i kite'",
                         'material_content' => "Bedakan dua bentuk jamak orang pertama: 'i kami' (tidak menyertakan lawan bicara) dan 'i kite' (menyertakan lawan bicara).",
                         'material_explanation' => "Catatan Baca: Keduanya tetap memakai kata sandang 'i' di depan.",
                         'vocabularies' => [
@@ -3784,7 +3784,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'i kami', 'indonesian_translation' => 'kami (tidak menyertakan lawan bicara)'],
                             ['pasan_text' => 'i kite', 'indonesian_translation' => 'kita (menyertakan lawan bicara)'],
                         ],
-                        'exercise_title' => "Latihan 1.1B: Kata Ganti 'i kami' & 'i kite'",
+                        'exercise_title' => "Latihan Kata Ganti 'i kami' & 'i kite'",
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -3841,7 +3841,7 @@ class SectionOneContentSeeder extends Seeder
                 'objective' => "Pelajar mampu menggunakan 'i kumu', 'i mangase', sandang nama/jabatan dengan 'i', dan ungkapan 'ya'' ren'.",
                 'segments' => [
                     [
-                        'material_title' => "Kartu Materi 1: Kata Ganti 'i kumu' & 'i mangase'",
+                        'material_title' => "Kata Ganti 'i kumu' & 'i mangase'",
                         'material_content' => "Lengkapi kata ganti jamak untuk orang kedua ('i kumu') dan orang ketiga ('i mangase').",
                         'material_explanation' => "Catatan Baca: Semua kata ganti orang dalam bahasa Ratahan diawali sandang 'i'.",
                         'vocabularies' => [
@@ -3852,7 +3852,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'i kumu', 'indonesian_translation' => 'kamu sekalian'],
                             ['pasan_text' => 'i mangase', 'indonesian_translation' => 'mereka'],
                         ],
-                        'exercise_title' => 'Latihan 1.2A: Kata Ganti Jamak',
+                        'exercise_title' => 'Latihan Kata Ganti Jamak',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -3915,7 +3915,7 @@ class SectionOneContentSeeder extends Seeder
                         ],
                     ],
                     [
-                        'material_title' => "Kartu Materi 2: Kata Sandang Nama, Jabatan & 'ren'",
+                        'material_title' => "Kata Sandang Nama, Jabatan & 'ren'",
                         'material_content' => "Kata sandang 'i' juga dipakai di depan nama pribadi dan jabatan. Tambahkan 'ren' untuk menyatakan 'juga'.",
                         'material_explanation' => 'Catatan Baca: Contoh jabatan lain: i kapala skola (kepala sekolah).',
                         'vocabularies' => [
@@ -3928,7 +3928,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'i Alek', 'indonesian_translation' => 'si Alek'],
                             ['pasan_text' => "ya' ren", 'indonesian_translation' => 'saya juga'],
                         ],
-                        'exercise_title' => "Latihan 1.2B: Kata Sandang Nama, Jabatan & 'ren'",
+                        'exercise_title' => "Latihan Kata Sandang Nama, Jabatan & 'ren'",
                         'questions' => [
                             [
                                 'question_type' => QuestionType::FillBlank,
@@ -3985,7 +3985,7 @@ class SectionOneContentSeeder extends Seeder
                 'objective' => 'Pelajar mampu menyapa sesuai waktu dan membalas percakapan dengan santun.',
                 'segments' => [
                     [
-                        'material_title' => 'Kartu Materi 1: Salam Pagi & Siang',
+                        'material_title' => 'Salam Pagi & Siang',
                         'material_content' => "Gunakan salam sesuai waktu: 'Siambae' untuk pagi hari dan 'Tabea' untuk siang atau tengah hari.",
                         'material_explanation' => "Catatan Baca: 'Tabea' (tabik) adalah salam sopan yang dibalas kembali dengan 'Tabea'.",
                         'vocabularies' => [
@@ -3996,7 +3996,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'Siambae, i Alek.', 'indonesian_translation' => 'Selamat pagi, si Alek.'],
                             ['pasan_text' => 'Tabea, ses Mari.', 'indonesian_translation' => 'Selamat siang, zus Mari.'],
                         ],
-                        'exercise_title' => 'Latihan 1.3A: Salam Pagi & Siang',
+                        'exercise_title' => 'Latihan Salam Pagi & Siang',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -4047,7 +4047,7 @@ class SectionOneContentSeeder extends Seeder
                         ],
                     ],
                     [
-                        'material_title' => "Kartu Materi 2: Respon Sopan: 'Oo'' & 'Tirima kase'",
+                        'material_title' => "Respon Sopan: 'Oo'' & 'Tirima kase'",
                         'material_content' => "Biasakan membalas dengan santun menggunakan 'Oo'' (ya) dan 'Tirima kase' (terima kasih).",
                         'material_explanation' => "Catatan Baca: 'Tirima kase' juga sering disingkat menjadi 'Makase'.",
                         'vocabularies' => [
@@ -4058,7 +4058,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => "Oo'", 'indonesian_translation' => 'ya'],
                             ['pasan_text' => 'Tirima kase', 'indonesian_translation' => 'terima kasih'],
                         ],
-                        'exercise_title' => 'Latihan 1.3B: Respon Sopan',
+                        'exercise_title' => 'Latihan Respon Sopan',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -4128,7 +4128,7 @@ class SectionOneContentSeeder extends Seeder
                 'objective' => "Pelajar mampu menanyakan kabar, memakai ungkapan 'one' saat bertamu, dan berpamitan dengan 'Men musoma'.",
                 'segments' => [
                     [
-                        'material_title' => 'Kartu Materi 1: Menanyakan Kabar',
+                        'material_title' => 'Menanyakan Kabar',
                         'material_content' => 'Dua ungkapan hangat untuk menanyakan kabar keluarga atau kenalan.',
                         'material_explanation' => "Catatan Baca: 'Mapiho-piho'?' berasal dari pengulangan kata 'mapiho'' (baik).",
                         'vocabularies' => [
@@ -4139,7 +4139,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'Tabea, kuntan pakura?', 'indonesian_translation' => 'Selamat siang, apa kabar?'],
                             ['pasan_text' => "Mapiho-piho'?", 'indonesian_translation' => 'Baik-baik?'],
                         ],
-                        'exercise_title' => 'Latihan 1.4A: Menanyakan Kabar',
+                        'exercise_title' => 'Latihan Menanyakan Kabar',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::MultipleChoice,
@@ -4189,7 +4189,7 @@ class SectionOneContentSeeder extends Seeder
                         ],
                     ],
                     [
-                        'material_title' => "Kartu Materi 2: Keberadaan ('one') & Berpamitan",
+                        'material_title' => "Keberadaan ('one') & Berpamitan",
                         'material_content' => "Kata 'one' (ada) bisa dipakai untuk bertanya ('one?') sekaligus menjawab ('one!'). Akhiri percakapan dengan 'Men musoma'.",
                         'material_explanation' => "Catatan Baca: Intonasi naik saat bertanya 'one?', intonasi tegas saat menjawab 'one!'.",
                         'vocabularies' => [
@@ -4200,7 +4200,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'One? / One!', 'indonesian_translation' => 'Ada? / Ada!'],
                             ['pasan_text' => 'Tirima kase. Men musoma.', 'indonesian_translation' => 'Terima kasih. Sampai ketemu lagi.'],
                         ],
-                        'exercise_title' => 'Latihan 1.4B: Keberadaan & Berpamitan',
+                        'exercise_title' => 'Latihan Keberadaan & Berpamitan',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::FillBlank,
@@ -4259,7 +4259,7 @@ class SectionOneContentSeeder extends Seeder
                 'objective' => "Pelajar mampu menanyakan identitas dengan 'Ikau isai?' dan memperkenalkan diri dengan pola 'Ya'' i [Nama]'.",
                 'segments' => [
                     [
-                        'material_title' => 'Kartu Materi 1: Kata Tanya Dasar',
+                        'material_title' => 'Kata Tanya Dasar',
                         'material_content' => "Kenali 4 kata tanya penting dan bedakan kata tunjuk 'tii' (ini) dengan 'tee' (itu).",
                         'material_explanation' => 'Catatan Baca: Ingat pasangan pendeknya: tii = ini, tee = itu.',
                         'vocabularies' => [
@@ -4272,7 +4272,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'apa tii?', 'indonesian_translation' => 'apa ini?'],
                             ['pasan_text' => 'apa tee?', 'indonesian_translation' => 'apa itu?'],
                         ],
-                        'exercise_title' => 'Latihan 1.5A: Kata Tanya Dasar',
+                        'exercise_title' => 'Latihan Kata Tanya Dasar',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::Matching,
@@ -4335,7 +4335,7 @@ class SectionOneContentSeeder extends Seeder
                         ],
                     ],
                     [
-                        'material_title' => 'Kartu Materi 2: Perkenalan Diri',
+                        'material_title' => 'Perkenalan Diri',
                         'material_content' => "Tanyakan nama dengan 'Ikau isai?' dan perkenalkan diri dengan pola 'Ya' i [Nama]'.",
                         'material_explanation' => "Catatan Baca: Jangan lupa kata sandang 'i' di depan nama pribadi: Ya' i Joni.",
                         'vocabularies' => [
@@ -4346,7 +4346,7 @@ class SectionOneContentSeeder extends Seeder
                             ['pasan_text' => 'Ikau isai?', 'indonesian_translation' => 'Siapa engkau?'],
                             ['pasan_text' => "Siambae. Ya' i Joni.", 'indonesian_translation' => 'Selamat pagi. Saya Joni.'],
                         ],
-                        'exercise_title' => 'Latihan 1.5B: Perkenalan Diri',
+                        'exercise_title' => 'Latihan Perkenalan Diri',
                         'questions' => [
                             [
                                 'question_type' => QuestionType::WordOrder,

@@ -77,7 +77,7 @@ export default function FocusLayout({
             )}
 
             <header className="sticky top-0 z-20 bg-surface border-b border-border-subtle shadow-focal">
-                <div className="max-w-[960px] mx-auto px-4 py-3 flex items-center gap-3 sm:gap-4">
+                <div className="max-w-[960px] mx-auto px-4 py-2.5 flex items-center gap-3 sm:gap-4">
                     <Link
                         href={closeHref}
                         aria-label="Tutup sesi belajar"
@@ -103,7 +103,7 @@ export default function FocusLayout({
                 </div>
             </header>
 
-            <main className="flex-1 w-full max-w-[960px] mx-auto px-4 py-6 sm:py-8">
+            <main className="flex-1 w-full max-w-[960px] mx-auto px-4 py-4 sm:py-5">
                 {children}
             </main>
         </div>
@@ -693,10 +693,11 @@ export default function FillBlank({
 
 #### Tujuan dan Konsep
 
-`LessonPlayer.jsx` mengatur alur pembelajaran per langkah (`stepIndex`):
-- Jika aktivitas bertipe `material`, halaman merender kartu **Materi Singkat**, **Catatan** (`explanation`), daftar **Kosakata Kunci**, dan **Contoh Kalimat**, lalu tombol **Tandai Selesai & Lanjut** (`POST .../complete`).
-- Jika aktivitas bertipe `exercise`, halaman merender seluruh soal menggunakan komponen `MultipleChoice`, `WordOrder`, `MatchingPairs`, atau `FillBlank` sesuai `question_type`. Menekan **Periksa Jawaban** mengirim jawaban ke `POST .../responses` dan menampilkan umpan balik `flash.lesson_feedback` (dengan animasi `animate-slide-up`) serta badge `StatusBadge` tersimpan.
-- Setelah semua soal pada langkah aktif tersimpan di `submitted_responses`, tombol **Lanjut ke Aktivitas Berikutnya** atau **Selesaikan Pelajaran** (`POST .../finish`) menjadi aktif untuk menampilkan panel hasil `flash.lesson_result` (skor akhir, status lulus/belum lulus, `+XP`, lencana baru bila ada, dan **Pembahasan Soal**).
+`LessonPlayer.jsx` mengatur alur pembelajaran **1 langkah per layar** ala Duolingo melalui fungsi `buildLessonSteps(activities)` dan state `stepIndex`:
+- `buildLessonSteps(activities)` meratakan daftar aktivitas menjadi langkah berurutan: setiap aktivitas `material` menjadi satu langkah kartu materi (`MaterialCard`), sedangkan setiap soal di dalam aktivitas `exercise` dipecah menjadi langkah tersendiri yang terhubung ke kartu materi sebelumnya (`refMaterial`).
+- Jika langkah aktif bertipe `material`, komponen `MaterialCard` merender materi singkat dua kolom (tanpa perlu *scroll* berlebih: narasi, kotak **Catatan**, **Kosakata Kunci**, dan **Contoh Kalimat**), lalu tombol **Lanjut ke Latihan** / **Tandai Selesai & Lanjut** (`POST .../complete`).
+- Jika langkah aktif bertipe `question`, halaman merender satu soal per layar menggunakan `MultipleChoice`, `WordOrder`, `MatchingPairs`, atau `FillBlank` sesuai `question_type`, lengkap dengan tombol toggle **Lihat Materi** / **Tutup Materi** untuk mengintip `refMaterial`. Menekan **Periksa Jawaban** mengirim jawaban ke `POST .../responses`, mengunci input soal tersebut, dan menampilkan umpan balik `flash.lesson_feedback` (dengan animasi `animate-slide-up`) serta badge `StatusBadge` (`Benar` / `Belum Tepat`).
+- Setelah soal aktif tersimpan di `submitted_responses`, tombol berubah menjadi **Lanjut** (untuk pindah ke soal/materi berikutnya) atau **Selesaikan Pelajaran** (`POST .../finish`) di langkah terakhir untuk menampilkan panel hasil `flash.lesson_result` (skor akhir, status lulus/belum lulus, `+XP`, lencana baru bila ada, dan **Pembahasan Soal**).
 
 Agar tombol **Periksa Jawaban** dan **Selesaikan Pelajaran** dapat langsung dicoba di browser pada fase mock, kita juga memperbarui `HandleInertiaRequests.php` agar membagikan `flash.lesson_feedback` dan `flash.lesson_result`, serta menambahkan 4 rute mock sementara di `routes/web.php` dengan bantuan `session()` Laravel.
 
@@ -711,9 +712,9 @@ Agar tombol **Periksa Jawaban** dan **Selesaikan Pelajaran** dapat langsung dico
 ##### 1. `resources/js/Pages/Learner/LessonPlayer.jsx` `[BARU]`
 
 ```jsx
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { CheckCircle2, AlertCircle, Sparkles, BookOpen, RotateCcw } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Sparkles, BookOpen, RotateCcw, Eye, ChevronUp, ArrowRight } from 'lucide-react';
 import FocusLayout from '../../Layouts/FocusLayout';
 import TactileButton from '../../Components/UI/TactileButton';
 import StatusBadge from '../../Components/UI/StatusBadge';
@@ -722,6 +723,126 @@ import WordOrder from '../../Components/Questions/WordOrder';
 import MatchingPairs from '../../Components/Questions/MatchingPairs';
 import FillBlank from '../../Components/Questions/FillBlank';
 import EmptyState from '../../Components/UI/EmptyState';
+
+function buildLessonSteps(activities) {
+    const steps = [];
+    const totalQuestions = activities.reduce(
+        (sum, act) => sum + (act.activity_type === 'exercise' ? (act.questions?.length || 0) : 0),
+        0
+    );
+    let lastMaterial = null;
+    let questionSeq = 0;
+
+    activities.forEach((act) => {
+        if (act.activity_type === 'material') {
+            lastMaterial = act;
+            steps.push({
+                type: 'material',
+                key: `material_${act.id}`,
+                activity: act,
+            });
+            return;
+        }
+
+        const questions = act.questions || [];
+        questions.forEach((q) => {
+            questionSeq += 1;
+            steps.push({
+                type: 'question',
+                key: `question_${q.id}`,
+                activity: act,
+                question: q,
+                questionNumber: questionSeq,
+                totalQuestions,
+                refMaterial: lastMaterial,
+            });
+        });
+    });
+
+    return steps;
+}
+
+function hasAnswer(question, value) {
+    if (!value) return false;
+    if (question.question_type === 'word_order') {
+        return Array.isArray(value.ordered_words) && value.ordered_words.length > 0;
+    }
+    if (question.question_type === 'matching') {
+        return Boolean(value.pairs) && Object.keys(value.pairs).length > 0;
+    }
+    if (question.question_type === 'fill_blank') {
+        return Boolean(value.selected_choice);
+    }
+    return Boolean(value.selected_option);
+}
+
+function MaterialCard({ activity }) {
+    const vocabs = activity.material?.vocabularies || [];
+    const examples = activity.material?.examples || [];
+    const hasBothColumns = vocabs.length > 0 && examples.length > 0;
+
+    return (
+        <div className="bg-surface border border-border-subtle rounded-[20px] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 text-brand font-bold">
+                    <BookOpen className="w-4 h-4" aria-hidden="true" />
+                    <span>Materi Singkat</span>
+                </span>
+                {activity.title && (
+                    <span className="text-ink-soft font-semibold">— {activity.title}</span>
+                )}
+            </div>
+
+            <p className="text-sm sm:text-[15px] text-ink leading-relaxed whitespace-pre-line">
+                {activity.material?.content || '(Materi sedang dilengkapi.)'}
+            </p>
+
+            {activity.material?.explanation && (
+                <div className="px-3 py-2 rounded-[10px] bg-surface-soft border border-border-subtle text-xs sm:text-sm text-ink-soft">
+                    <strong className="text-ink">Catatan:</strong> {activity.material.explanation}
+                </div>
+            )}
+
+            {(vocabs.length > 0 || examples.length > 0) && (
+                <div className={`grid grid-cols-1 ${hasBothColumns ? 'md:grid-cols-2' : ''} gap-3.5`}>
+                    {vocabs.length > 0 && (
+                        <div className="space-y-1.5">
+                            <h2 className="font-display text-sm font-bold text-ink">Kosakata Kunci</h2>
+                            <div className="space-y-1.5">
+                                {vocabs.map((v) => (
+                                    <div
+                                        key={v.id}
+                                        className="flex items-baseline justify-between gap-2 px-3 py-2 rounded-[10px] bg-surface-soft border border-border-subtle text-sm"
+                                    >
+                                        <span className="font-bold text-ink">{v.pasan_word}</span>
+                                        <span className="font-medium text-ink-soft text-right">{v.indonesian_meaning}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {examples.length > 0 && (
+                        <div className="space-y-1.5">
+                            <h2 className="font-display text-sm font-bold text-ink">Contoh Kalimat</h2>
+                            <div className="space-y-1.5">
+                                {examples.map((ex) => (
+                                    <div
+                                        key={ex.id}
+                                        className="px-3 py-2 rounded-[10px] bg-surface-highlight border border-border-subtle text-sm"
+                                    >
+                                        <p className="font-bold text-ink">{ex.pasan_text}</p>
+                                        <p className="text-xs sm:text-sm text-ink-soft">{ex.indonesian_translation}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function LessonPlayer({
     lesson,
@@ -735,7 +856,19 @@ export default function LessonPlayer({
     const lessonFeedback = flash?.lesson_feedback;
     const lessonResult = flash?.lesson_result;
 
-    const [stepIndex, setStepIndex] = useState(0);
+    const steps = useMemo(() => buildLessonSteps(activities), [activities]);
+    const totalSteps = steps.length;
+
+    const [stepIndex, setStepIndex] = useState(() => {
+        if (steps.length === 0) return 0;
+        const firstPending = steps.findIndex((step) =>
+            step.type === 'material'
+                ? !(completed_activity_ids || []).includes(step.activity.id)
+                : !submitted_responses?.[step.question.id]
+        );
+        return firstPending >= 0 ? firstPending : steps.length - 1;
+    });
+    const [showMaterialRef, setShowMaterialRef] = useState(false);
     const [answers, setAnswers] = useState(() => {
         const init = {};
         Object.entries(submitted_responses || {}).forEach(([qId, r]) => {
@@ -745,20 +878,25 @@ export default function LessonPlayer({
     });
     const [submitting, setSubmitting] = useState(false);
 
-    const totalSteps = activities.length;
-    const current = activities[stepIndex];
+    const current = steps[stepIndex];
+    const nextStep = steps[stepIndex + 1];
+
+    const goToStep = (nextIndex) => {
+        setShowMaterialRef(false);
+        setStepIndex(nextIndex);
+    };
 
     const handleCompleteMaterial = () => {
         setSubmitting(true);
         router.post(
-            `/learner/lessons/${lesson.id}/activities/${current.id}/complete`,
+            `/learner/lessons/${lesson.id}/activities/${current.activity.id}/complete`,
             { attempt_id: attempt.id },
             {
                 preserveScroll: true,
                 onFinish: () => setSubmitting(false),
                 onSuccess: () => {
                     if (stepIndex < totalSteps - 1) {
-                        setStepIndex(stepIndex + 1);
+                        goToStep(stepIndex + 1);
                     }
                 },
             }
@@ -796,88 +934,92 @@ export default function LessonPlayer({
         );
     };
 
-    const renderQuestion = (q) => {
+    const renderQuestion = (step) => {
+        const q = step.question;
         const saved = submitted_responses?.[q.id];
+        const isSubmitted = Boolean(saved);
+        const showLiveFeedback = lessonFeedback && lessonFeedback.question_id === q.id;
         const props = {
             question: q,
             value: answers[q.id],
-            disabled: submitting,
+            disabled: submitting || isSubmitted,
             onChange: (val) => setAnswers({ ...answers, [q.id]: val }),
         };
 
         return (
-            <div key={q.id} className="bg-surface border border-border-subtle rounded-[16px] p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-ink-soft">
-                        Soal {q.order_number} ({q.points} poin)
-                    </span>
-                    {saved && (
-                        <StatusBadge
-                            status={saved.is_correct ? 'passed' : 'failed'}
-                            labelOverride={saved.is_correct ? 'Tersimpan: Benar' : 'Tersimpan: Periksa Lagi'}
-                        />
-                    )}
-                </div>
-
-                <p className="font-semibold text-base text-ink">{q.question_text}</p>
-
-                {q.question_type === 'word_order' ? (
-                    <WordOrder {...props} />
-                ) : q.question_type === 'matching' ? (
-                    <MatchingPairs {...props} />
-                ) : q.question_type === 'fill_blank' ? (
-                    <FillBlank {...props} />
-                ) : (
-                    <MultipleChoice {...props} />
-                )}
-
-                {lessonFeedback && lessonFeedback.question_id === q.id && (
-                    <div
-                        className={`p-3.5 rounded-[12px] border text-sm space-y-1 animate-slide-up ${
-                            lessonFeedback.is_correct
-                                ? 'bg-success-tint border-success text-ink'
-                                : 'bg-brand-tint border-brand text-ink'
-                        }`}
-                    >
-                        <p className="font-bold flex items-center gap-1.5">
-                            {lessonFeedback.is_correct ? (
-                                <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
-                            ) : (
-                                <AlertCircle className="w-4 h-4 text-brand" aria-hidden="true" />
-                            )}
-                            <span>
-                                {lessonFeedback.is_correct ? 'Jawaban tepat!' : 'Belum tepat.'} ({lessonFeedback.earned_points} / {lessonFeedback.max_points} poin)
-                            </span>
-                        </p>
-                        {lessonFeedback.explanation && (
-                            <p className="text-ink-soft">{lessonFeedback.explanation}</p>
-                        )}
+            <div className="space-y-4">
+                {showMaterialRef && step.refMaterial && (
+                    <div className="animate-slide-up">
+                        <MaterialCard activity={step.refMaterial} />
                     </div>
                 )}
 
-                <div className="flex justify-end">
-                    <TactileButton
-                        variant="accent"
-                        disabled={submitting || !answers[q.id]}
-                        onClick={() => handleSubmitQuestion(q.id)}
-                        className="min-h-11 px-4 text-sm"
-                    >
-                        Periksa Jawaban
-                    </TactileButton>
+                <div key={q.id} className="bg-surface border border-border-subtle rounded-[20px] p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-ink-soft">
+                            Soal {step.questionNumber} dari {step.totalQuestions} ({q.points} poin)
+                        </span>
+                        {saved && (
+                            <StatusBadge
+                                status={saved.is_correct ? 'passed' : 'failed'}
+                                labelOverride={saved.is_correct ? 'Benar' : 'Belum Tepat'}
+                            />
+                        )}
+                    </div>
+
+                    <p className="font-semibold text-base sm:text-lg text-ink">{q.question_text}</p>
+
+                    {q.question_type === 'word_order' ? (
+                        <WordOrder {...props} />
+                    ) : q.question_type === 'matching' ? (
+                        <MatchingPairs {...props} />
+                    ) : q.question_type === 'fill_blank' ? (
+                        <FillBlank {...props} />
+                    ) : (
+                        <MultipleChoice {...props} />
+                    )}
+
+                    {(showLiveFeedback || saved) && (
+                        <div
+                            className={`p-3.5 rounded-[12px] border text-sm space-y-1 animate-slide-up ${
+                                (showLiveFeedback ? lessonFeedback.is_correct : saved.is_correct)
+                                    ? 'bg-success-tint border-success text-ink'
+                                    : 'bg-brand-tint border-brand text-ink'
+                            }`}
+                        >
+                            <p className="font-bold flex items-center gap-1.5">
+                                {(showLiveFeedback ? lessonFeedback.is_correct : saved.is_correct) ? (
+                                    <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                                ) : (
+                                    <AlertCircle className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                                )}
+                                <span>
+                                    {(showLiveFeedback ? lessonFeedback.is_correct : saved.is_correct)
+                                        ? 'Jawaban tepat!'
+                                        : 'Belum tepat.'}{' '}
+                                    ({showLiveFeedback ? lessonFeedback.earned_points : saved.earned_points} /{' '}
+                                    {showLiveFeedback ? lessonFeedback.max_points : q.points} poin)
+                                </span>
+                            </p>
+                            {showLiveFeedback && lessonFeedback.explanation && (
+                                <p className="text-ink-soft">{lessonFeedback.explanation}</p>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
         );
     };
 
-    const allQuestionsInCurrent = current?.questions || [];
-    const allCurrentQuestionsSubmitted = allQuestionsInCurrent.every(
-        (q) => Boolean(submitted_responses?.[q.id])
-    );
+    const currentQuestion = current?.type === 'question' ? current.question : null;
+    const isCurrentQuestionSubmitted = currentQuestion
+        ? Boolean(submitted_responses?.[currentQuestion.id])
+        : false;
 
     return (
         <FocusLayout
             closeHref="/learner"
-            progressValue={lessonResult ? totalSteps : stepIndex + 1}
+            progressValue={lessonResult ? totalSteps : totalSteps > 0 ? stepIndex + 1 : 1}
             progressMax={Math.max(1, totalSteps)}
             progressTone={mode === 'remedial' ? 'accent' : 'success'}
             progressLabel={
@@ -957,81 +1099,49 @@ export default function LessonPlayer({
                     </div>
                 </div>
             ) : (
-                <div className="space-y-6">
-                    <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-                            Bagian {lesson.unit_order}: {lesson.unit_title} | Pelajaran {lesson.unit_order}.{lesson.order_number}
-                        </p>
-                        <h1 className="font-display text-2xl font-bold text-ink mt-1">{current.title}</h1>
-                        {current.instruction && (
-                            <p className="text-sm text-ink-soft mt-1">{current.instruction}</p>
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                                Bagian {lesson.unit_order}: {lesson.unit_title} | Pelajaran {lesson.unit_order}.{lesson.order_number}
+                            </p>
+                            <h1 className="font-display text-xl sm:text-2xl font-bold text-ink mt-0.5">{lesson.title}</h1>
+                        </div>
+
+                        {current.type === 'question' && current.refMaterial && (
+                            <button
+                                type="button"
+                                aria-expanded={showMaterialRef}
+                                onClick={() => setShowMaterialRef((prev) => !prev)}
+                                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink hover:bg-surface-soft shrink-0"
+                            >
+                                {showMaterialRef ? (
+                                    <>
+                                        <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                        <span>Tutup Materi</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Eye className="w-4 h-4" aria-hidden="true" />
+                                        <span>Lihat Materi</span>
+                                    </>
+                                )}
+                            </button>
                         )}
                     </div>
 
-                    {current.activity_type === 'material' ? (
-                        <div className="bg-surface border border-border-subtle rounded-[20px] p-6 space-y-5">
-                            <div className="flex items-center gap-2 text-brand font-bold text-sm">
-                                <BookOpen className="w-4 h-4" aria-hidden="true" />
-                                <span>Materi Singkat</span>
-                            </div>
-
-                            <p className="text-base text-ink leading-relaxed whitespace-pre-line">
-                                {current.material?.content || '(Materi sedang dilengkapi.)'}
-                            </p>
-
-                            {current.material?.explanation && (
-                                <div className="p-4 rounded-[12px] bg-surface-soft border border-border-subtle text-sm text-ink-soft">
-                                    <strong className="text-ink">Catatan:</strong> {current.material.explanation}
-                                </div>
-                            )}
-
-                            {current.material?.vocabularies?.length > 0 && (
-                                <div className="space-y-2">
-                                    <h2 className="font-display text-base font-bold text-ink">Kosakata Kunci</h2>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        {current.material.vocabularies.map((v) => (
-                                            <div key={v.id} className="p-3.5 rounded-[12px] bg-surface-soft border border-border-subtle">
-                                                <p className="font-bold text-ink">{v.pasan_word}</p>
-                                                <p className="text-sm font-semibold text-ink-soft">{v.indonesian_meaning}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {current.material?.examples?.length > 0 && (
-                                <div className="space-y-2">
-                                    <h2 className="font-display text-base font-bold text-ink">Contoh Kalimat</h2>
-                                    <div className="space-y-2">
-                                        {current.material.examples.map((ex) => (
-                                            <div key={ex.id} className="p-3.5 rounded-[12px] bg-surface-highlight border border-border-subtle">
-                                                <p className="font-bold text-ink">{ex.pasan_text}</p>
-                                                <p className="text-sm text-ink-soft">{ex.indonesian_translation}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+                    {current.type === 'material' ? (
+                        <MaterialCard activity={current.activity} />
                     ) : (
-                        <div className="space-y-4">
-                            {current.questions.map((q) => renderQuestion(q))}
-                        </div>
+                        renderQuestion(current)
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                        <TactileButton
-                            variant="neutral"
-                            disabled={stepIndex === 0 || submitting}
-                            onClick={() => setStepIndex(Math.max(0, stepIndex - 1))}
-                        >
-                            Sebelumnya
-                        </TactileButton>
-
-                        {current.activity_type === 'material' ? (
+                    <div className="flex justify-end pt-1">
+                        {current.type === 'material' ? (
                             stepIndex < totalSteps - 1 ? (
                                 <TactileButton variant="success" disabled={submitting} onClick={handleCompleteMaterial}>
-                                    Tandai Selesai & Lanjut
+                                    <span>{nextStep?.type === 'question' ? 'Lanjut ke Latihan' : 'Tandai Selesai & Lanjut'}</span>
+                                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </TactileButton>
                             ) : (
                                 <TactileButton
@@ -1039,7 +1149,7 @@ export default function LessonPlayer({
                                     disabled={submitting}
                                     onClick={() => {
                                         router.post(
-                                            `/learner/lessons/${lesson.id}/activities/${current.id}/complete`,
+                                            `/learner/lessons/${lesson.id}/activities/${current.activity.id}/complete`,
                                             { attempt_id: attempt.id },
                                             { onSuccess: () => handleFinishLesson() }
                                         );
@@ -1048,18 +1158,27 @@ export default function LessonPlayer({
                                     Tandai Selesai & Akhiri
                                 </TactileButton>
                             )
+                        ) : !isCurrentQuestionSubmitted ? (
+                            <TactileButton
+                                variant="accent"
+                                disabled={submitting || !hasAnswer(currentQuestion, answers[currentQuestion.id])}
+                                onClick={() => handleSubmitQuestion(currentQuestion.id)}
+                            >
+                                Periksa Jawaban
+                            </TactileButton>
                         ) : stepIndex < totalSteps - 1 ? (
                             <TactileButton
-                                variant="brand"
-                                disabled={!allCurrentQuestionsSubmitted || submitting}
-                                onClick={() => setStepIndex(stepIndex + 1)}
+                                variant="success"
+                                disabled={submitting}
+                                onClick={() => goToStep(stepIndex + 1)}
                             >
-                                Lanjut ke Aktivitas Berikutnya
+                                <span>Lanjut</span>
+                                <ArrowRight className="w-4 h-4" aria-hidden="true" />
                             </TactileButton>
                         ) : (
                             <TactileButton
                                 variant="success"
-                                disabled={!allCurrentQuestionsSubmitted || submitting}
+                                disabled={submitting}
                                 onClick={handleFinishLesson}
                             >
                                 Selesaikan Pelajaran
@@ -1074,11 +1193,12 @@ export default function LessonPlayer({
 ```
 
 **Penjelasan Kode — `resources/js/Pages/Learner/LessonPlayer.jsx`**
-- **Fungsi & Tujuan:** Komponen pemutar pelajaran lengkap untuk membaca materi microlearning, menjawab 4 jenis soal latihan, menerima umpan balik langsung per soal, serta menampilkan ringkasan nilai akhir.
+- **Fungsi & Tujuan:** Komponen pemutar pelajaran 1-langkah-per-layar (*Duolingo-style*) untuk membaca materi singkat, mengintip materi saat latihan, menjawab 4 jenis soal satu per satu, menerima umpan balik langsung, serta melihat ringkasan nilai akhir.
 - **Penjelasan Kode:**
-  - `answers` diisi awal dari `submitted_responses` agar jawaban tetap utuh ketika sesi di-refresh atau dilanjutkan (*resume*).
-  - `renderQuestion(q)` memilih `WordOrder`, `MatchingPairs`, `FillBlank`, atau `MultipleChoice` berdasarkan `q.question_type`, menampilkan badge status tersimpan (`StatusBadge`), kotak umpan balik `flash.lesson_feedback`, dan tombol **Periksa Jawaban**.
-  - Tombol **Lanjut ke Aktivitas Berikutnya** dan **Selesaikan Pelajaran** tetap terkunci hingga `allCurrentQuestionsSubmitted` bernilai `true`.
+  - `buildLessonSteps(activities)` meratakan segmen materi dan soal latihan ke satu daftar langkah berurutan; tiap langkah soal menyimpan referensi `refMaterial` ke kartu materi sebelumnya agar tombol **Lihat Materi** tersedia selama latihan.
+  - `stepIndex` diinisialisasi ke langkah pertama yang belum selesai (`firstPending`), sehingga sesi yang di-*resume* langsung melanjutkan tepat di tempat terakhir pelajar berhenti.
+  - `MaterialCard` menyusun **Kosakata Kunci** dan **Contoh Kalimat** dalam grid 2 kolom ringkas (`md:grid-cols-2`) agar muat pada satu layar tanpa perlu *scroll* panjang.
+  - `hasAnswer(question, value)` memvalidasi jawaban tidak kosong di setiap tipe soal sebelum tombol **Periksa Jawaban** aktif; setelah soal terkirim, input dikunci (`disabled: submitting || isSubmitted`) dan tombol berubah menjadi **Lanjut** atau **Selesaikan Pelajaran**.
 
 ##### 2. `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`
 
@@ -1288,7 +1408,7 @@ Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')
 - **Fungsi & Tujuan:** Memungkinkan seluruh alur `LessonPlayer` (kartu materi, keempat tipe soal, tombol **Periksa Jawaban**, badge `Tersimpan: Benar`, hingga layar skor akhir **Selesaikan Pelajaran**) diuji secara visual dan interaktif di browser sebelum menulis service dan controller backend.
 - **Penjelasan Kode:**
   - Parameter `{lesson}` sementara bertipe `string` agar mengeklik simpul aktif Pelajaran 1.1 di `/learner` langsung membuka mock `LessonPlayer` tanpa terhalang *route model binding*.
-  - `session("mock_lesson_submitted.{$lesson}")` menyimpan status soal yang sudah diklik **Periksa Jawaban** sehingga kondisi `allCurrentQuestionsSubmitted` di `LessonPlayer.jsx` terpenuhi secara alami saat keempat soal mock sudah diperiksa, lalu tombol **Selesaikan Pelajaran** aktif dan menampilkan panel hasil.
+  - `session("mock_lesson_submitted.{$lesson}")` menyimpan status per soal yang sudah diklik **Periksa Jawaban** sehingga setelah tombol tersebut ditekan, input soal terkunci dan tombol di pojok kanan bawah berubah menjadi **Lanjut** untuk melangkah ke soal berikutnya hingga tombol **Selesaikan Pelajaran** pada langkah terakhir.
 
 #### Checkpoint Visual Browser (Bagian A)
 
@@ -1313,14 +1433,13 @@ npm run dev
 - **Penjelasan Kode:** `npm run dev` memantau perubahan `FocusLayout`, `LessonPlayer`, dan keempat komponen soal secara *real-time*.
 
 Uji di browser (`http://127.0.0.1:8000/learner`):
-1. Klik simpul **MULAI** pada **Pelajaran 1.1**. Pastikan `FocusLayout` tampil bersih tanpa sidebar/bottom nav, dengan tombol `X` di kiri atas dan `ProgressBar` menunjukkan `1 / 2`.
-2. Pada langkah 1 (**Materi Singkat**), periksa tampilan teks materi, kotak **Catatan**, kartu **Kosakata Kunci**, dan **Contoh Kalimat**, lalu klik **Tandai Selesai & Lanjut**.
-3. Pada langkah 2 (**Latihan 4 Tipe Soal**), uji interaksi masing-masing komponen:
-   - Soal 1 (`MultipleChoice`): pilih opsi B.
-   - Soal 2 (`WordOrder`): ketuk balok `yaku` lalu `mange`, coba hapus dan `Atur Ulang`.
-   - Soal 3 (`MatchingPairs`): ketuk item di kolom kiri lalu pasangannya di kolom kanan, periksa badge angka `Link2`.
-   - Soal 4 (`FillBlank`): pilih `Yaku` dan pastikan teks rumpang `___` langsung terisi.
-4. Klik **Periksa Jawaban** pada tiap soal untuk melihat panel umpan balik `animate-slide-up` dan badge `Tersimpan: Benar`, lalu klik **Selesaikan Pelajaran** untuk memverifikasi tampilan layar skor akhir `100 / 100`.
+1. Klik simpul **MULAI** pada **Pelajaran 1.1**. Pastikan `FocusLayout` tampil bersih tanpa sidebar/bottom nav, dengan tombol `X` di kiri atas dan `ProgressBar` menunjukkan `1 / 5` (1 materi + 4 soal satu per satu).
+2. Pada langkah `1 / 5` (**Materi Singkat**), periksa tampilan ringkas dua kolom (teks materi, kotak **Catatan**, kartu **Kosakata Kunci**, dan **Contoh Kalimat**) yang nyaman dibaca tanpa perlu *scroll* berlebih, lalu klik **Lanjut ke Latihan**.
+3. Pada langkah `2 / 5` hingga `5 / 5`, uji satu per satu keempat komponen soal beserta tombol **Lihat Materi** / **Tutup Materi**:
+   - Langkah `2 / 5` (`MultipleChoice`): pilih opsi B, klik **Periksa Jawaban** -> umpan balik `animate-slide-up` dan badge `Benar` tampil -> klik **Lanjut**.
+   - Langkah `3 / 5` (`WordOrder`): ketuk balok `yaku` lalu `mange`, coba hapus dan `Atur Ulang`, lalu **Periksa Jawaban** -> **Lanjut**.
+   - Langkah `4 / 5` (`MatchingPairs`): ketuk item di kolom kiri lalu pasangannya di kolom kanan, periksa badge angka `Link2`, lalu **Periksa Jawaban** -> **Lanjut**.
+   - Langkah `5 / 5` (`FillBlank`): pilih `Yaku` dan pastikan teks rumpang `___` langsung terisi, lalu klik **Periksa Jawaban** dan akhiri dengan **Selesaikan Pelajaran** untuk memverifikasi layar skor akhir `100 / 100`.
 
 ---
 
@@ -2398,7 +2517,7 @@ npm run build
 2. **Uji Langsung Pelajaran 1.1 & Audit `data-page` di Browser:**
    - Buka `http://127.0.0.1:8000/learner` sebagai Pelajar, lalu klik simpul **MULAI** pada **Pelajaran 1.1: Kata Ganti Tunggal & Jamak Awal**.
    - **Audit Anti-Bocor Kunci Jawaban:** Klik kanan pada halaman -> pilih **View Page Source** (atau buka DevTools -> tab Elements pada `<div id="app" data-page="...">`), lalu tekan `Ctrl+F` dan cari `answer_key`, `correct_option`, `correct_order`, atau `correct_choice`. Pastikan **0 hasil ditemukan**!
-   - Selesaikan **Materi 1**, **Latihan 1.1A**, **Materi 2**, dan **Latihan 1.1B** menggunakan **Periksa Jawaban**, lalu klik **Selesaikan Pelajaran**. Pastikan skor tampil (`>= 75` untuk lulus) dan saat kembali ke `/learner`, simpul **Pelajaran 1.1** berubah menjadi lingkaran hijau (**Selesai**) sementara **Pelajaran 1.2** terbuka menjadi **MULAI**.
+   - Selesaikan seluruh langkah secara berurutan (kartu materi singkat → soal satu per satu dengan **Periksa Jawaban** lalu **Lanjut** → kartu materi berikutnya → soal satu per satu), lalu klik **Selesaikan Pelajaran**. Pastikan skor tampil (`>= 75` untuk lulus) dan saat kembali ke `/learner`, simpul **Pelajaran 1.1** berubah menjadi lingkaran hijau (**Selesai**) sementara **Pelajaran 1.2** terbuka menjadi **MULAI**.
 
 ---
 

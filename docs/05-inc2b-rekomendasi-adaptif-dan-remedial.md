@@ -191,7 +191,7 @@ export default function LessonPlayer({
     return (
         <FocusLayout
             closeHref="/learner"
-            progressValue={lessonResult ? totalSteps : stepIndex + 1}
+            progressValue={lessonResult ? totalSteps : totalSteps > 0 ? stepIndex + 1 : 1}
             progressMax={Math.max(1, totalSteps)}
             // ~ PASTIKAN progressTone dan progressLabel membedakan mode remedial vs reguler
             progressTone={mode === 'remedial' ? 'accent' : 'success'}

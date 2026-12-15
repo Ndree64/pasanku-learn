@@ -1121,9 +1121,9 @@ export default function PreviewPath({ units, filter }) {
 Buat berkas `resources/js/Pages/Preview/PreviewLesson.jsx` dengan isi lengkap berikut:
 
 ```jsx
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { BookOpen, RotateCcw } from 'lucide-react';
+import { BookOpen, RotateCcw, Eye, ChevronUp, ArrowRight } from 'lucide-react';
 import FocusLayout from '../../Layouts/FocusLayout';
 import TactileButton from '../../Components/UI/TactileButton';
 import StatusBadge from '../../Components/UI/StatusBadge';
@@ -1133,14 +1133,143 @@ import MatchingPairs from '../../Components/Questions/MatchingPairs';
 import FillBlank from '../../Components/Questions/FillBlank';
 import EmptyState from '../../Components/UI/EmptyState';
 
+function buildLessonSteps(activities) {
+    const steps = [];
+    const totalQuestions = activities.reduce(
+        (sum, act) => sum + (act.activity_type === 'exercise' ? (act.questions?.length || 0) : 0),
+        0
+    );
+    let lastMaterial = null;
+    let questionSeq = 0;
+
+    activities.forEach((act) => {
+        if (act.activity_type === 'material') {
+            lastMaterial = act;
+            steps.push({
+                type: 'material',
+                key: `material_${act.id}`,
+                activity: act,
+            });
+            return;
+        }
+
+        const questions = act.questions || [];
+        questions.forEach((q) => {
+            questionSeq += 1;
+            steps.push({
+                type: 'question',
+                key: `question_${q.id}`,
+                activity: act,
+                question: q,
+                questionNumber: questionSeq,
+                totalQuestions,
+                refMaterial: lastMaterial,
+            });
+        });
+    });
+
+    return steps;
+}
+
+function hasAnswer(question, value) {
+    if (!value) return false;
+    if (question.question_type === 'word_order') {
+        return Array.isArray(value.ordered_words) && value.ordered_words.length > 0;
+    }
+    if (question.question_type === 'matching') {
+        return Boolean(value.pairs) && Object.keys(value.pairs).length > 0;
+    }
+    if (question.question_type === 'fill_blank') {
+        return Boolean(value.selected_choice);
+    }
+    return Boolean(value.selected_option);
+}
+
+function MaterialCard({ activity }) {
+    const vocabs = activity.material?.vocabularies || [];
+    const examples = activity.material?.examples || [];
+    const hasBothColumns = vocabs.length > 0 && examples.length > 0;
+
+    return (
+        <div className="bg-surface border border-border-subtle rounded-[20px] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 text-brand font-bold">
+                    <BookOpen className="w-4 h-4" aria-hidden="true" />
+                    <span>Materi Singkat</span>
+                </span>
+                {activity.title && (
+                    <span className="text-ink-soft font-semibold">— {activity.title}</span>
+                )}
+            </div>
+
+            <p className="text-sm sm:text-[15px] text-ink leading-relaxed whitespace-pre-line">
+                {activity.material?.content || '(Materi sedang dilengkapi.)'}
+            </p>
+
+            {activity.material?.explanation && (
+                <div className="px-3 py-2 rounded-[10px] bg-surface-soft border border-border-subtle text-xs sm:text-sm text-ink-soft">
+                    <strong className="text-ink">Catatan:</strong> {activity.material.explanation}
+                </div>
+            )}
+
+            {(vocabs.length > 0 || examples.length > 0) && (
+                <div className={`grid grid-cols-1 ${hasBothColumns ? 'md:grid-cols-2' : ''} gap-3.5`}>
+                    {vocabs.length > 0 && (
+                        <div className="space-y-1.5">
+                            <h2 className="font-display text-sm font-bold text-ink">Kosakata Kunci</h2>
+                            <div className="space-y-1.5">
+                                {vocabs.map((v) => (
+                                    <div
+                                        key={v.id}
+                                        className="flex items-baseline justify-between gap-2 px-3 py-2 rounded-[10px] bg-surface-soft border border-border-subtle text-sm"
+                                    >
+                                        <span className="font-bold text-ink">{v.pasan_word}</span>
+                                        <span className="font-medium text-ink-soft text-right">{v.indonesian_meaning}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {examples.length > 0 && (
+                        <div className="space-y-1.5">
+                            <h2 className="font-display text-sm font-bold text-ink">Contoh Kalimat</h2>
+                            <div className="space-y-1.5">
+                                {examples.map((ex) => (
+                                    <div
+                                        key={ex.id}
+                                        className="px-3 py-2 rounded-[10px] bg-surface-highlight border border-border-subtle text-sm"
+                                    >
+                                        <p className="font-bold text-ink">{ex.pasan_text}</p>
+                                        <p className="text-xs sm:text-sm text-ink-soft">{ex.indonesian_translation}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export default function PreviewLesson({ lesson, activities }) {
     const { flash } = usePage().props;
     const previewResult = flash?.preview_result;
+    const steps = useMemo(() => buildLessonSteps(activities), [activities]);
+    const totalSteps = steps.length;
+
     const [stepIndex, setStepIndex] = useState(0);
+    const [showMaterialRef, setShowMaterialRef] = useState(false);
     const [responses, setResponses] = useState({});
 
-    const totalSteps = activities.length;
-    const current = activities[stepIndex];
+    const current = steps[stepIndex];
+    const nextStep = steps[stepIndex + 1];
+
+    const goToStep = (nextIndex) => {
+        setShowMaterialRef(false);
+        setStepIndex(nextIndex);
+    };
 
     const handleEvaluate = () => {
         router.post(`/preview/lessons/${lesson.id}/evaluate`, { responses }, { preserveScroll: true });
@@ -1159,6 +1288,8 @@ export default function PreviewLesson({ lesson, activities }) {
         return <MultipleChoice key={q.id} {...props} />;
     };
 
+    const currentQuestion = current?.type === 'question' ? current.question : null;
+
     return (
         <FocusLayout
             isPreview
@@ -1166,14 +1297,14 @@ export default function PreviewLesson({ lesson, activities }) {
             progressValue={previewResult ? totalSteps : totalSteps > 0 ? stepIndex + 1 : 1}
             progressMax={Math.max(1, totalSteps)}
             progressTone="accent"
-            progressLabel={totalSteps > 0 ? `Aktivitas ${stepIndex + 1} / ${totalSteps}` : 'Kosong'}
+            progressLabel={totalSteps > 0 ? `Langkah ${stepIndex + 1} / ${totalSteps}` : 'Kosong'}
         >
             <Head title={`Pratinjau: ${lesson.title}`} />
 
             {totalSteps === 0 ? (
                 <EmptyState
-                    title="Belum ada aktivitas di pelajaran ini"
-                    description="Tambahkan materi atau latihan di Editor Pelajaran Admin terlebih dahulu."
+                    title="Belum ada materi atau soal di pelajaran ini"
+                    description="Tambahkan materi atau soal latihan di Editor Pelajaran Admin terlebih dahulu."
                     actionLabel="Kembali ke Pratinjau"
                     actionHref="/preview"
                 />
@@ -1223,91 +1354,77 @@ export default function PreviewLesson({ lesson, activities }) {
                     </div>
                 </div>
             ) : (
-                <div className="space-y-6">
-                    <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-                            {lesson.unit_title} | {lesson.title}
-                        </p>
-                        <h1 className="font-display text-2xl font-bold text-ink mt-1">{current.title}</h1>
-                        {current.instruction && (
-                            <p className="text-sm text-ink-soft mt-1">{current.instruction}</p>
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                                {lesson.unit_title}
+                            </p>
+                            <h1 className="font-display text-xl sm:text-2xl font-bold text-ink mt-0.5">{lesson.title}</h1>
+                        </div>
+
+                        {current.type === 'question' && current.refMaterial && (
+                            <button
+                                type="button"
+                                aria-expanded={showMaterialRef}
+                                onClick={() => setShowMaterialRef((prev) => !prev)}
+                                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink hover:bg-surface-soft shrink-0"
+                            >
+                                {showMaterialRef ? (
+                                    <>
+                                        <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                        <span>Tutup Materi</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Eye className="w-4 h-4" aria-hidden="true" />
+                                        <span>Lihat Materi</span>
+                                    </>
+                                )}
+                            </button>
                         )}
                     </div>
 
-                    {current.activity_type === 'material' ? (
-                        <div className="bg-surface border border-border-subtle rounded-[20px] p-6 space-y-5">
-                            <div className="flex items-center gap-2 text-brand font-bold text-sm">
-                                <BookOpen className="w-4 h-4" aria-hidden="true" />
-                                <span>Materi Singkat</span>
-                            </div>
-
-                            <p className="text-base text-ink leading-relaxed whitespace-pre-line">
-                                {current.material?.content || '(Materi sedang dilengkapi.)'}
-                            </p>
-
-                            {current.material?.explanation && (
-                                <div className="p-4 rounded-[12px] bg-surface-soft border border-border-subtle text-sm text-ink-soft">
-                                    <strong className="text-ink">Catatan:</strong> {current.material.explanation}
-                                </div>
-                            )}
-
-                            {current.material?.vocabularies?.length > 0 && (
-                                <div className="space-y-2">
-                                    <h2 className="font-display text-base font-bold text-ink">Kosakata Kunci</h2>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        {current.material.vocabularies.map((v) => (
-                                            <div key={v.id} className="p-3.5 rounded-[12px] bg-surface-soft border border-border-subtle">
-                                                <p className="font-bold text-ink">{v.pasan_word}</p>
-                                                <p className="text-sm font-semibold text-ink-soft">{v.indonesian_meaning}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {current.material?.examples?.length > 0 && (
-                                <div className="space-y-2">
-                                    <h2 className="font-display text-base font-bold text-ink">Contoh Kalimat</h2>
-                                    <div className="space-y-2">
-                                        {current.material.examples.map((ex) => (
-                                            <div key={ex.id} className="p-3.5 rounded-[12px] bg-surface-highlight border border-border-subtle">
-                                                <p className="font-bold text-ink">{ex.pasan_text}</p>
-                                                <p className="text-sm text-ink-soft">{ex.indonesian_translation}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+                    {current.type === 'material' ? (
+                        <MaterialCard activity={current.activity} />
                     ) : (
                         <div className="space-y-4">
-                            {current.questions.map((q, idx) => (
-                                <div key={q.id} className="bg-surface border border-border-subtle rounded-[16px] p-5 space-y-4">
-                                    <span className="text-xs font-bold text-ink-soft">
-                                        Soal {idx + 1} ({q.points} poin)
-                                    </span>
-                                    <p className="font-semibold text-base text-ink">{q.question_text}</p>
-                                    {renderQuestion(q)}
+                            {showMaterialRef && current.refMaterial && (
+                                <div className="animate-slide-up">
+                                    <MaterialCard activity={current.refMaterial} />
                                 </div>
-                            ))}
+                            )}
+
+                            <div className="bg-surface border border-border-subtle rounded-[20px] p-5 sm:p-6 space-y-4">
+                                <span className="text-xs font-bold text-ink-soft">
+                                    Soal {current.questionNumber} dari {current.totalQuestions} ({currentQuestion.points} poin)
+                                </span>
+                                <p className="font-semibold text-base sm:text-lg text-ink">{currentQuestion.question_text}</p>
+                                {renderQuestion(currentQuestion)}
+                            </div>
                         </div>
                     )}
 
-                    <div className="flex flex-wrap justify-between gap-3 pt-2">
-                        <TactileButton
-                            variant="neutral"
-                            disabled={stepIndex === 0}
-                            onClick={() => setStepIndex(Math.max(0, stepIndex - 1))}
-                        >
-                            Sebelumnya
-                        </TactileButton>
-
+                    <div className="flex justify-end pt-1">
                         {stepIndex < totalSteps - 1 ? (
-                            <TactileButton variant="success" onClick={() => setStepIndex(stepIndex + 1)}>
-                                Lanjut ke Aktivitas Berikutnya
+                            <TactileButton
+                                variant={current.type === 'material' ? 'success' : 'brand'}
+                                disabled={current.type === 'question' && !hasAnswer(currentQuestion, responses[currentQuestion.id])}
+                                onClick={() => goToStep(stepIndex + 1)}
+                            >
+                                <span>
+                                    {current.type === 'material' && nextStep?.type === 'question'
+                                        ? 'Lanjut ke Latihan'
+                                        : 'Lanjut'}
+                                </span>
+                                <ArrowRight className="w-4 h-4" aria-hidden="true" />
                             </TactileButton>
                         ) : (
-                            <TactileButton variant="accent" onClick={handleEvaluate}>
+                            <TactileButton
+                                variant="accent"
+                                disabled={current.type === 'question' && !hasAnswer(currentQuestion, responses[currentQuestion.id])}
+                                onClick={handleEvaluate}
+                            >
                                 Hitung Simulasi Nilai
                             </TactileButton>
                         )}
@@ -1320,9 +1437,10 @@ export default function PreviewLesson({ lesson, activities }) {
 ```
 
 **Penjelasan Kode — `resources/js/Pages/Preview/PreviewLesson.jsx`**
-- **Fungsi & Tujuan:** Menyimulasikan pemutaran satu pelajaran bertahap per aktivitas di dalam `FocusLayout` Mode Pratinjau, lengkap dengan penilaian dan pembahasan tiap soal.
+- **Fungsi & Tujuan:** Menyimulasikan pemutaran satu pelajaran 1-langkah-per-layar di dalam `FocusLayout` Mode Pratinjau, selaras dengan UX `LessonPlayer` Pelajar, lengkap dengan penilaian dan pembahasan tiap soal tanpa menyimpan ke database.
 - **Penjelasan Kode:**
-  - Menyimpan jawaban sementara pada state React `responses` dan mengirimnya ke `POST /preview/lessons/{id}/evaluate` saat tombol **Hitung Simulasi Nilai** ditekan.
+  - `buildLessonSteps(activities)` meratakan segmen materi (`MaterialCard` ringkas 2 kolom) dan tiap soal latihan menjadi langkah terpisah berlabel `Langkah X / Y`, dilengkapi tombol **Lihat Materi** / **Tutup Materi** selama soal berlangsung.
+  - Menyimpan jawaban sementara pada state React `responses`, memvalidasi isian lewat `hasAnswer`, dan mengirimnya ke `POST /preview/lessons/{id}/evaluate` saat tombol **Hitung Simulasi Nilai** di langkah terakhir ditekan.
   - Merender hasil dari `flash?.preview_result` dengan label eksplisit `(Tidak Disimpan)` agar Admin yakin simulasi tidak memengaruhi database.
 - **Breakdown Query & Skema/Transaksi:** Seluruh state langkah dan jawaban bertahan hanya di memori komponen React hingga dikirim ke endpoint *stateless* server.
 
