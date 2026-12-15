@@ -2,11 +2,11 @@
 
 # Modul 09: Konsolidasi Rute, Pengujian End-to-End, dan Deployment Produksi
 
-Pada modul penutup ini, kita menuntaskan perjalanan seri tutorial **3 Increment × Frontend-First (Modul 00–09)** untuk aplikasi **PASANKU** dalam arsitektur **2 peran** (`admin` dan `learner` ditambah Mode Pratinjau `/preview` *stateless* khusus `admin`, tanpa peran Validator maupun antrean tinjauan). Kita mengonsolidasikan seluruh definisi rute di `routes/web.php`, memverifikasi kelulusan seluruh **33 pengujian otomatis Pest 3** beserta kompilasi aset produksi Vite pada **PHP 8.2+ / Laravel 12 / Inertia.js v2**, serta menelusuri panduan uji coba *end-to-end* di browser hingga kesiapan deployment produksi.
+Pada modul penutup ini, kita menuntaskan perjalanan seri tutorial **3 Increment × Top-Down per Fitur (Modul 00–09)** untuk aplikasi **PASANKU** dalam arsitektur **2 peran** (`admin` dan `learner` ditambah Mode Pratinjau `/preview` *stateless* khusus `admin`, tanpa peran Validator maupun antrean tinjauan). Kita mengonsolidasikan seluruh definisi rute di `routes/web.php`, memverifikasi kelulusan seluruh **33 pengujian otomatis Pest 3** beserta kompilasi aset produksi Vite pada **PHP 8.2+ / Laravel 12 / Inertia.js v2**, serta menelusuri panduan uji coba *end-to-end* di browser hingga kesiapan deployment produksi.
 
-### Ringkasan Seri 3 Increment × Frontend-First (Modul 00–09)
+### Ringkasan Seri 3 Increment × Top-Down per Fitur (Modul 00–09)
 
-Sepanjang seri tutorial ini, aplikasi PASANKU dibangun secara bertahap dengan pendekatan **Frontend-First (Opsi 2)** — di mana setiap modul atau tahap fitur menyusun antarmuka React dan rute *mock* terlebih dahulu untuk diverifikasi secara visual di browser, lalu dilanjutkan dengan implementasi backend nyata (`Service`, `FormRequest`, `Policy`, `Controller`), integrasi rute produksi, dan pengujian otomatis:
+Sepanjang seri tutorial ini, aplikasi PASANKU dibangun secara bertahap dengan pendekatan **Top-Down per Fitur (Frontend-First, Opsi 3)** — di mana setiap fitur dimulai dari kontrak rute *mock* & antarmuka halaman utama React untuk diverifikasi secara visual di browser lalu turun ke komponen pendukung, kemudian di backend dimulai dari rute produksi & `Controller`, turun ke `FormRequest`/`Policy`, `Service`, hingga `Model`/`Migration`/`Seeder` dan pengujian otomatis:
 
 1. **Persiapan — Modul 00:** Peta arsitektur Modern Monolith (PHP 8.2+, Laravel 12, Inertia.js v2, React 19, Tailwind CSS v4, Pest 3), 12 aturan domain inti, serta verifikasi prasyarat lingkungan lokal.
 2. **Increment 1 — Fondasi, Jalur Belajar, Kamus & Pelajaran (`Modul 01–03`):** Setup proyek, autentikasi & RBAC 2 peran (`admin` & `learner`), skema database utuh 25 tabel UUID beserta model dan seeder awal, halaman jalur belajar zig-zag (`LearningPath`), kamus digital (`Dictionary`), serta pemutar pelajaran (`LessonPlayer`) dan empat tipe soal terstruktur (`multiple_choice`, `word_order`, `matching`, `fill_blank`).

@@ -2,7 +2,7 @@
 
 # Modul 01 (Increment 1A): Setup Proyek, Design System, Skema DB Utuh, Auth & RBAC
 
-Modul pertama ini merupakan irisan vertikal pembuka (**Increment 1A**) yang mengikuti alur **Frontend-First (Opsi 2)**:
+Modul pertama ini merupakan irisan vertikal pembuka (**Increment 1A**) yang mengikuti alur **Top-Down per Fitur (Frontend-First, Opsi 3)**:
 
 1. **Bagian A (Frontend-First + Mock Route `[SEMENTARA / MOCK]`):** Anda menyiapkan proyek **PHP 8.2+ + Laravel 12 + Inertia.js v2 + React 19 + Tailwind CSS v4 + Pest 3**, token desain *warm cream* (`resources/css/app.css`), aset maskot, tiga komponen UI tamu (`TactileButton`, `WovenDivider`, `GuestLayout`), serta halaman `Welcome`, `Auth/Login`, dan `Auth/Register`. Seluruh halaman langsung diuji tampilannya di browser melalui rute mock sementara sebelum tabel database atau controller dibuat.
 2. **Bagian B (Backend Nyata & Skema DB Utuh):** Karena seluruh skema database PASANKU diterapkan utuh sejak Increment 1, Anda membangun **7 Enum PHP**, **migrasi lengkap 25 tabel domain**, **25 Eloquent Model UUID**, **seluruh Seeder awal** (`InitialAdminSeeder`, `InitialCurriculumSeeder`, `BadgeSeeder`, `SectionOneContentSeeder`, `DatabaseSeeder`), middleware RBAC (`HandleInertiaRequests`, `EnsureUserHasRole`), FormRequest & Controller Auth, lalu mengganti rute mock dengan `[UBAH → INTEGRASI BACKEND] routes/web.php`.
@@ -21,6 +21,8 @@ Modul pertama ini merupakan irisan vertikal pembuka (**Increment 1A**) yang meng
 ---
 
 ## Bagian A: Frontend-First (Setup, Design System & UI Autentikasi + Mock Route)
+
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
 
 ### Task 1.1: Inisialisasi Proyek, Konfigurasi Lingkungan, Aset Maskot, dan Design System (`app.css`)
 
@@ -637,7 +639,7 @@ New-Item -ItemType Directory -Force -Path public/images
 
 ---
 
-### Task 1.2: Membangun UI Autentikasi (`TactileButton`, `WovenDivider`, `GuestLayout`, `Welcome`, `Login`, `Register`) dan Mock Route `[SEMENTARA / MOCK]`
+### Task 1.2: UI Autentikasi Top-Down (Mock Route `[SEMENTARA / MOCK]`, `Welcome`, `Login`, `Register`, `GuestLayout`, & Komponen UI)
 
 #### Tujuan dan Konsep
 
@@ -657,150 +659,26 @@ Pada fase **Frontend-First** ini Anda membangun komponen UI tamu (`TactileButton
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `resources/js/Components/UI/TactileButton.jsx` `[BARU]`
+##### 1. `routes/web.php` `[SEMENTARA / MOCK]`
 
-```jsx
-import React from 'react';
-import { Link } from '@inertiajs/react';
+Untuk keperluan inspeksi visual di browser pada tahap **Frontend-First**, daftarkan tiga rute sementara berikut di `routes/web.php` (nanti pada Task 1.3 akan diganti total lewat `[UBAH → INTEGRASI BACKEND]`):
 
-const VARIANT_CLASSES = {
-    brand: 'tactile-brand',
-    accent: 'tactile-accent',
-    success: 'tactile-success',
-    neutral: 'tactile-neutral',
-};
+```php
+<?php
 
-export default function TactileButton({
-    variant = 'brand',
-    href = null,
-    type = 'button',
-    disabled = false,
-    className = '',
-    children,
-    ...props
-}) {
-    const base =
-        'inline-flex items-center justify-center gap-2 min-h-12 px-5 py-2.5 rounded-[12px] font-semibold text-[15px] leading-snug select-none disabled:opacity-60';
-    const classes = `${base} ${VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.brand} ${className}`;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
-    if (href && !disabled) {
-        return (
-            <Link href={href} className={classes} {...props}>
-                {children}
-            </Link>
-        );
-    }
-
-    return (
-        <button type={type} disabled={disabled} className={classes} {...props}>
-            {children}
-        </button>
-    );
-}
+// [SEMENTARA / MOCK] Rute pratinjau UI Auth sebelum Backend & DB dibangun
+Route::get('/', fn () => Inertia::render('Welcome'))->name('welcome');
+Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
+Route::get('/register', fn () => Inertia::render('Auth/Register'))->name('register');
 ```
 
-**Penjelasan Kode — `resources/js/Components/UI/TactileButton.jsx`**
-- **Fungsi & Tujuan:** Menyediakan komponen tombol standar dengan gaya 3D taktil dan tinggi minimum 48px (`min-h-12` ≥ 44px target sentuh).
-- **Penjelasan Kode:**
-  - Memetakan prop `variant` (`brand`, `accent`, `success`, `neutral`) ke kelas CSS di `resources/css/app.css`.
-  - Jika prop `href` diberikan dan tombol tidak `disabled`, komponen merender `<Link>` milik `@inertiajs/react` untuk navigasi SPA; jika tidak, merender elemen `<button>` native untuk aksi form/klik.
-
-##### 2. `resources/js/Components/UI/WovenDivider.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-
-export default function WovenDivider({ className = '' }) {
-    return (
-        <div
-            className={`flex items-center justify-center gap-3 py-2 ${className}`}
-            aria-hidden="true"
-        >
-            <span className="h-2.5 w-2.5 rotate-45 bg-brand rounded-[2px]" />
-            <span className="h-3 w-3 rotate-45 bg-accent rounded-[2px]" />
-            <span className="h-2.5 w-2.5 rotate-45 bg-brand rounded-[2px]" />
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/UI/WovenDivider.jsx`**
-- **Fungsi & Tujuan:** Elemen pemisah dekoratif bermotif belah ketupat tenun khas Ratahan untuk halaman publik.
-- **Penjelasan Kode:** Menggunakan tiga kotak kecil yang diputar 45 derajat (`rotate-45`) dengan warna `--color-brand` dan `--color-accent`, serta atribut `aria-hidden="true"` agar diabaikan oleh *screen reader*.
-
-##### 3. `resources/js/Layouts/GuestLayout.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { Link, usePage } from '@inertiajs/react';
-
-export default function GuestLayout({ children, showAuthLinks = true }) {
-    const { auth } = usePage().props;
-
-    return (
-        <div className="min-h-screen bg-canvas text-ink flex flex-col">
-            <header className="border-b border-border-subtle bg-surface/90 sticky top-0 z-20">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2.5 min-h-11 px-1 rounded-[12px]"
-                    >
-                        <img
-                            src="/images/pasanku_app_icon.png"
-                            alt="Logo Pasanku"
-                            width={36}
-                            height={37}
-                            className="w-9 h-9 rounded-[8px] object-contain"
-                        />
-                        <span className="font-display font-bold text-xl tracking-tight text-ink">
-                            PASANKU
-                        </span>
-                    </Link>
-
-                    {showAuthLinks && (
-                        <nav aria-label="Navigasi tamu" className="flex items-center gap-2">
-                            {auth?.user ? (
-                                <Link
-                                    href={`/${auth.user.role}`}
-                                    className="tactile-brand inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold"
-                                >
-                                    Buka Dasbor
-                                </Link>
-                            ) : (
-                                <>
-                                    <Link
-                                        href="/login"
-                                        className="inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold text-ink hover:bg-surface-soft"
-                                    >
-                                        Masuk
-                                    </Link>
-                                    <Link
-                                        href="/register"
-                                        className="tactile-brand inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold"
-                                    >
-                                        Daftar
-                                    </Link>
-                                </>
-                            )}
-                        </nav>
-                    )}
-                </div>
-            </header>
-
-            <main className="flex-1 flex flex-col">{children}</main>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Layouts/GuestLayout.jsx`**
-- **Fungsi & Tujuan:** Kerangka tata letak publik untuk halaman `Welcome`, `Login`, dan `Register`.
-- **Penjelasan Kode:**
-  - Membaca `auth` dari `usePage().props` untuk menampilkan tautan `Masuk` dan `Daftar` bagi tamu, atau tombol `Buka Dasbor` menuju `/${auth.user.role}` bagi pengguna yang sudah masuk.
-  - Prop `showAuthLinks` (default `true`) dapat dimatikan (`false`) pada halaman `/login` dan `/register` agar header tetap bersih tanpa tautan berulang.
-  - Seluruh tautan di header memiliki tinggi minimum `min-h-11` (44px) sesuai standar target sentuh.
-
-##### 4. `resources/js/Pages/Welcome.jsx` `[BARU]`
+**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]`)**
+- **Fungsi & Tujuan:** Menyajikan halaman `Welcome`, `Auth/Login`, dan `Auth/Register` secara langsung di browser tanpa memerlukan controller, middleware `role`, atau koneksi database terlebih dahulu.
+- **Penjelasan Kode:** Ketiga closure rute memanggil `Inertia::render(...)` sesuai nama file komponen di `resources/js/Pages/`, lengkap dengan *named routes* `welcome`, `login`, dan `register`.
+##### 2. `resources/js/Pages/Welcome.jsx` `[BARU]`
 
 ```jsx
 import React from 'react';
@@ -916,7 +794,7 @@ export default function Welcome() {
   - Membaca `auth.user` dari `usePage().props` untuk mengganti dua tombol tamu (`MULAI BELAJAR` dan `SUDAH PUNYA AKUN`) menjadi satu tombol `Lanjutkan sebagai {user.full_name}` menuju `/${user.role}` ketika sudah login.
   - Menggunakan komponen `GuestLayout`, `TactileButton`, dan `WovenDivider` serta dimensi eksplisit gambar maskot (`width={630} height={593}`) agar tidak terjadi pergeseran tata letak (CLS).
 
-##### 5. `resources/js/Pages/Auth/Login.jsx` `[BARU]`
+##### 3. `resources/js/Pages/Auth/Login.jsx` `[BARU]`
 
 ```jsx
 import React from 'react';
@@ -1058,7 +936,7 @@ export default function Login() {
   - `useForm` mengelola field `login`, `password`, dan `remember`, serta menonaktifkan tombol submit saat `processing` bernilai `true`.
   - Input `login` (`type="text"`) dan `password` memenuhi tinggi 48px (`h-12`) dengan pesan galat per field yang disertai ikon `AlertCircle`.
 
-##### 6. `resources/js/Pages/Auth/Register.jsx` `[BARU]`
+##### 4. `resources/js/Pages/Auth/Register.jsx` `[BARU]`
 
 ```jsx
 import React from 'react';
@@ -1229,25 +1107,149 @@ export default function Register() {
   - `useForm` mengelola payload formulir dan mengirim `post('/register')`.
   - Setiap field input memiliki tinggi `h-12` (48px), label `<label htmlFor>`, dan pesan error disertai ikon `AlertCircle` agar pesan kesalahan tidak hanya mengandalkan warna.
 
-##### 7. `routes/web.php` `[SEMENTARA / MOCK]`
+##### 5. `resources/js/Layouts/GuestLayout.jsx` `[BARU]`
 
-Untuk keperluan inspeksi visual di browser pada tahap **Frontend-First**, daftarkan tiga rute sementara berikut di `routes/web.php` (nanti pada Task 1.5 akan diganti total lewat `[UBAH → INTEGRASI BACKEND]`):
+```jsx
+import React from 'react';
+import { Link, usePage } from '@inertiajs/react';
 
-```php
-<?php
+export default function GuestLayout({ children, showAuthLinks = true }) {
+    const { auth } = usePage().props;
 
-use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
+    return (
+        <div className="min-h-screen bg-canvas text-ink flex flex-col">
+            <header className="border-b border-border-subtle bg-surface/90 sticky top-0 z-20">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-2.5 min-h-11 px-1 rounded-[12px]"
+                    >
+                        <img
+                            src="/images/pasanku_app_icon.png"
+                            alt="Logo Pasanku"
+                            width={36}
+                            height={37}
+                            className="w-9 h-9 rounded-[8px] object-contain"
+                        />
+                        <span className="font-display font-bold text-xl tracking-tight text-ink">
+                            PASANKU
+                        </span>
+                    </Link>
 
-// [SEMENTARA / MOCK] Rute pratinjau UI Auth sebelum Backend & DB dibangun
-Route::get('/', fn () => Inertia::render('Welcome'))->name('welcome');
-Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
-Route::get('/register', fn () => Inertia::render('Auth/Register'))->name('register');
+                    {showAuthLinks && (
+                        <nav aria-label="Navigasi tamu" className="flex items-center gap-2">
+                            {auth?.user ? (
+                                <Link
+                                    href={`/${auth.user.role}`}
+                                    className="tactile-brand inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold"
+                                >
+                                    Buka Dasbor
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link
+                                        href="/login"
+                                        className="inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold text-ink hover:bg-surface-soft"
+                                    >
+                                        Masuk
+                                    </Link>
+                                    <Link
+                                        href="/register"
+                                        className="tactile-brand inline-flex items-center justify-center min-h-11 px-4 rounded-[12px] text-sm font-semibold"
+                                    >
+                                        Daftar
+                                    </Link>
+                                </>
+                            )}
+                        </nav>
+                    )}
+                </div>
+            </header>
+
+            <main className="flex-1 flex flex-col">{children}</main>
+        </div>
+    );
+}
 ```
 
-**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]`)**
-- **Fungsi & Tujuan:** Menyajikan halaman `Welcome`, `Auth/Login`, dan `Auth/Register` secara langsung di browser tanpa memerlukan controller, middleware `role`, atau koneksi database terlebih dahulu.
-- **Penjelasan Kode:** Ketiga closure rute memanggil `Inertia::render(...)` sesuai nama file komponen di `resources/js/Pages/`, lengkap dengan *named routes* `welcome`, `login`, dan `register`.
+**Penjelasan Kode — `resources/js/Layouts/GuestLayout.jsx`**
+- **Fungsi & Tujuan:** Kerangka tata letak publik untuk halaman `Welcome`, `Login`, dan `Register`.
+- **Penjelasan Kode:**
+  - Membaca `auth` dari `usePage().props` untuk menampilkan tautan `Masuk` dan `Daftar` bagi tamu, atau tombol `Buka Dasbor` menuju `/${auth.user.role}` bagi pengguna yang sudah masuk.
+  - Prop `showAuthLinks` (default `true`) dapat dimatikan (`false`) pada halaman `/login` dan `/register` agar header tetap bersih tanpa tautan berulang.
+  - Seluruh tautan di header memiliki tinggi minimum `min-h-11` (44px) sesuai standar target sentuh.
+
+##### 6. `resources/js/Components/UI/TactileButton.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { Link } from '@inertiajs/react';
+
+const VARIANT_CLASSES = {
+    brand: 'tactile-brand',
+    accent: 'tactile-accent',
+    success: 'tactile-success',
+    neutral: 'tactile-neutral',
+};
+
+export default function TactileButton({
+    variant = 'brand',
+    href = null,
+    type = 'button',
+    disabled = false,
+    className = '',
+    children,
+    ...props
+}) {
+    const base =
+        'inline-flex items-center justify-center gap-2 min-h-12 px-5 py-2.5 rounded-[12px] font-semibold text-[15px] leading-snug select-none disabled:opacity-60';
+    const classes = `${base} ${VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.brand} ${className}`;
+
+    if (href && !disabled) {
+        return (
+            <Link href={href} className={classes} {...props}>
+                {children}
+            </Link>
+        );
+    }
+
+    return (
+        <button type={type} disabled={disabled} className={classes} {...props}>
+            {children}
+        </button>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/TactileButton.jsx`**
+- **Fungsi & Tujuan:** Menyediakan komponen tombol standar dengan gaya 3D taktil dan tinggi minimum 48px (`min-h-12` ≥ 44px target sentuh).
+- **Penjelasan Kode:**
+  - Memetakan prop `variant` (`brand`, `accent`, `success`, `neutral`) ke kelas CSS di `resources/css/app.css`.
+  - Jika prop `href` diberikan dan tombol tidak `disabled`, komponen merender `<Link>` milik `@inertiajs/react` untuk navigasi SPA; jika tidak, merender elemen `<button>` native untuk aksi form/klik.
+
+##### 7. `resources/js/Components/UI/WovenDivider.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+
+export default function WovenDivider({ className = '' }) {
+    return (
+        <div
+            className={`flex items-center justify-center gap-3 py-2 ${className}`}
+            aria-hidden="true"
+        >
+            <span className="h-2.5 w-2.5 rotate-45 bg-brand rounded-[2px]" />
+            <span className="h-3 w-3 rotate-45 bg-accent rounded-[2px]" />
+            <span className="h-2.5 w-2.5 rotate-45 bg-brand rounded-[2px]" />
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/WovenDivider.jsx`**
+- **Fungsi & Tujuan:** Elemen pemisah dekoratif bermotif belah ketupat tenun khas Ratahan untuk halaman publik.
+- **Penjelasan Kode:** Menggunakan tiga kotak kecil yang diputar 45 derajat (`rotate-45`) dengan warna `--color-brand` dan `--color-accent`, serta atribut `aria-hidden="true"` agar diabaikan oleh *screen reader*.
+
 
 #### Checkpoint Visual Browser (Bagian A)
 
@@ -1273,609 +1275,487 @@ Buka browser dan periksa checklist visual berikut *(pastikan sementara `.env` me
 *(Jika Anda mengubah `.env` menjadi `SESSION_DRIVER=file` untuk preview Bagian A, kembalikan ke `SESSION_DRIVER=database` dan `CACHE_STORE=database` sebelum masuk ke Bagian B.)*
 
 ---
+
 ## Bagian B: Integrasi Backend Nyata & Skema Database Utuh (7 Enum, 25 Tabel, 25 Model, Seeder Awal, Auth & RBAC)
 
-### Task 1.3: Menulis 7 Enum PHP dan Seluruh Migrasi Skema Database Utuh (25 Tabel Domain)
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
+
+### Task 1.3: `[UBAH → INTEGRASI BACKEND]` `routes/web.php`, Auth Controllers, FormRequest & Middleware RBAC
 
 #### Tujuan dan Konsep
 
-Sesuai arsitektur PASANKU di [DATABASE_SCHEMA.md](../docs/DATABASE_SCHEMA.md), seluruh **7 Enum PHP** dan **25 tabel domain** diterapkan utuh sejak Increment 1 agar fondasi relasi antar-modul (kurikulum, kosakata kamus, 4 tipe soal + kunci terpisah, progres aktivitas/lesson, kuis, remedial, XP, dan lencana) langsung tersedia dan konsisten di MySQL maupun SQLite `:memory:`.
-
-> **Catatan Riwayat Migrasi Repositori:** Pada repositori referensi, penyederhanaan kolom (penambahan `username` & `email` nullable di `users`, penyatuan 4 tipe soal `QuestionType`, serta penghapusan peran `validator` dan tabel `content_reviews`) tercatat pada tiga migrasi evolusi (`2026_01_02_000001_add_username_to_users_table.php`, `2026_01_03_000001_update_question_types_enum.php`, dan `2026_01_04_000001_remove_validator_and_content_reviews.php`). Dalam panduan pembangunan bersih dari awal ini, seluruh perbaikan tersebut sudah dikonsolidasikan langsung ke dalam **5 berkas migrasi final** (ditambah 2 migrasi bawaan Laravel `create_cache_table` dan `create_jobs_table`) sehingga menghasilkan struktur 25 tabel domain yang identik 100% dengan kondisi akhir repositori.
+Sekarang Anda menyambungkan UI Auth yang sudah lolos Checkpoint Visual pada Bagian A ke backend Laravel nyata:
+1. **`HandleInertiaRequests` & `EnsureUserHasRole`:** Membagikan `auth.user` (termasuk `total_xp` dari `XpTransaction`) dan `flash` ke React, serta menegakkan otorisasi peran + cek `is_active` di server (`role:admin`, `role:learner`).
+2. **Auth FormRequests & Controllers:** `WelcomeController`, `RegisterRequest` + `RegisterController` (memaksa `UserRole::Learner`, mengabaikan input `role` palsu, dan otomatis membuka Bagian 1 di `unit_unlocks`), serta `LoginRequest` + `LoginController` + `LogoutController`.
+3. **`[UBAH → INTEGRASI BACKEND] routes/web.php`:** Mengganti tiga rute `[SEMENTARA / MOCK]` dengan rute Welcome/Auth nyata serta 3 rute placeholder terproteksi RBAC (`learner.home`, `admin.dashboard`, `preview.path`) yang akan diganti Controller masing-masing pada modul-modul berikutnya.
 
 #### Berkas yang Dibuat atau Diubah
 
-- **7 Enum PHP (`app/Enums/`):**
-  - `app/Enums/UserRole.php` `[BARU]`
-  - `app/Enums/ContentStatus.php` `[BARU]`
-  - `app/Enums/ActivityType.php` `[BARU]`
-  - `app/Enums/QuestionType.php` `[BARU]`
-  - `app/Enums/AttemptStatus.php` `[BARU]`
-  - `app/Enums/RemedialStatus.php` `[BARU]`
-  - `app/Enums/XpActivityType.php` `[BARU]`
-- **5 Berkas Migrasi Utuh (`database/migrations/`):**
-  - `database/migrations/0001_01_01_000000_create_users_table.php` `[UBAH]`
-  - `database/migrations/2026_01_01_000001_create_profiles_table.php` `[BARU]`
-  - `database/migrations/2026_01_01_000002_create_curriculum_tables.php` `[BARU]`
-  - `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php` `[BARU]`
-  - `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php` `[BARU]`
+- `app/Http/Middleware/HandleInertiaRequests.php` `[BARU]`
+- `app/Http/Middleware/EnsureUserHasRole.php` `[BARU]`
+- `bootstrap/app.php` `[UBAH]`
+- `app/Http/Controllers/WelcomeController.php` `[BARU]`
+- `app/Http/Requests/Auth/RegisterRequest.php` `[BARU]`
+- `app/Http/Controllers/Auth/RegisterController.php` `[BARU]`
+- `app/Http/Requests/Auth/LoginRequest.php` `[BARU]`
+- `app/Http/Controllers/Auth/LoginController.php` `[BARU]`
+- `app/Http/Controllers/Auth/LogoutController.php` `[BARU]`
+- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
 
-*(Dua migrasi sistem bawaan Laravel: `0001_01_01_000001_create_cache_table.php` dan `0001_01_01_000002_create_jobs_table.php` tetap dibiarkan apa adanya.)*
+#### Langkah dan Kode Lengkap
 
-#### Langkah dan Kode Lengkap: 7 Enum PHP
+##### 1. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
 
-Buat direktori `app/Enums/` dan ketujuh *Backed String Enum* berikut:
-
-##### 1. `app/Enums/UserRole.php` `[BARU]`
+Ganti seluruh isi `routes/web.php` (yang sebelumnya berisi rute `[SEMENTARA / MOCK]` pada Bagian A) dengan rute Auth nyata dan 3 rute placeholder berproteksi RBAC berikut:
 
 ```php
 <?php
 
-namespace App\Enums;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\WelcomeController;
+use Illuminate\Support\Facades\Route;
 
-enum UserRole: string
-{
-    case Admin = 'admin';
-    case Learner = 'learner';
-}
+Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    Route::get('/register', [RegisterController::class, 'create'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
+});
+
+Route::post('/logout', [LogoutController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Placeholder sementara (diganti Controller asli pada Modul 02, 07, dan 08)
+Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
+    Route::get('/', fn () => response('Learner Home Placeholder'))->name('home');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', fn () => response('Admin Dashboard Placeholder'))->name('dashboard');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+    Route::get('/', fn () => response('Preview Path Placeholder'))->name('path');
+});
 ```
 
-**Penjelasan Kode — `app/Enums/UserRole.php`**
-- **Fungsi & Tujuan:** Mendefinisikan dua peran akses resmi PASANKU (`admin` dan `learner`) agar tidak memakai string mentah di middleware, controller, maupun model.
-- **Penjelasan Kode:** Kasus `Admin = 'admin'` dan `Learner = 'learner'` dipetakan ke kolom `profiles.role`.
-
-##### 2. `app/Enums/ContentStatus.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum ContentStatus: string
-{
-    case Draft = 'draft';
-    case Published = 'published';
-}
-```
-
-**Penjelasan Kode — `app/Enums/ContentStatus.php`**
-- **Fungsi & Tujuan:** Mengunci siklus status konten langsung dua tahap (`draft ⇄ published`) untuk `Unit`, `Lesson`, `UnitQuiz`, dan `Vocabulary` tanpa antrean tinjauan manual.
-- **Penjelasan Kode:** Hanya konten berstatus `ContentStatus::Published` (`'published'`) yang boleh tampil ke Pelajar (Aturan Domain 11).
-
-##### 3. `app/Enums/ActivityType.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum ActivityType: string
-{
-    case Material = 'material';
-    case Exercise = 'exercise';
-}
-```
-
-**Penjelasan Kode — `app/Enums/ActivityType.php`**
-- **Fungsi & Tujuan:** Membedakan dua jenis aktivitas terurut di dalam sebuah `Lesson`: kartu materi (`material`) dan blok latihan soal (`exercise`).
-- **Penjelasan Kode:** Kolom `lesson_activities.activity_type` di-cast ke enum ini untuk menentukan apakah aktivitas terhubung ke `lesson_materials` atau `lesson_questions`.
-
-##### 4. `app/Enums/QuestionType.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum QuestionType: string
-{
-    case MultipleChoice = 'multiple_choice';
-    case WordOrder = 'word_order';
-    case Matching = 'matching';
-    case FillBlank = 'fill_blank';
-}
-```
-
-**Penjelasan Kode — `app/Enums/QuestionType.php`**
-- **Fungsi & Tujuan:** Menetapkan empat jenis soal terstruktur yang didukung oleh `lesson_questions` dan `quiz_questions` (Aturan Domain 4).
-- **Penjelasan Kode:** Mencakup `multiple_choice` (pilihan ganda dua arah terjemahan), `word_order` (susun balok kata), `matching` (mencocokkan pasangan dengan penilaian parsial), dan `fill_blank` (melengkapi kalimat).
-
-##### 5. `app/Enums/AttemptStatus.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum AttemptStatus: string
-{
-    case InProgress = 'in_progress';
-    case Passed = 'passed';
-    case Failed = 'failed';
-}
-```
-
-**Penjelasan Kode — `app/Enums/AttemptStatus.php`**
-- **Fungsi & Tujuan:** Menyatakan status pengerjaan pada tabel `lesson_attempts` dan `quiz_attempts`.
-- **Penjelasan Kode:** Bernilai `in_progress` selama sesi berjalan, lalu berubah menjadi `passed` (nilai ≥ 75) atau `failed` (nilai < 75) ketika diselesaikan di server.
-
-##### 6. `app/Enums/RemedialStatus.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum RemedialStatus: string
-{
-    case Pending = 'pending';
-    case InProgress = 'in_progress';
-    case Completed = 'completed';
-}
-```
-
-**Penjelasan Kode — `app/Enums/RemedialStatus.php`**
-- **Fungsi & Tujuan:** Melacak siklus tugas rekomendasi remedial pada `remedial_assignments` setelah Kuis Bagian gagal.
-- **Penjelasan Kode:** Kuis ulang diblokir selama masih ada tugas remedial terbaru yang berstatus `pending` atau `in_progress` hingga seluruhnya menjadi `completed`.
-
-##### 7. `app/Enums/XpActivityType.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Enums;
-
-enum XpActivityType: string
-{
-    case Lesson = 'lesson';
-    case Remedial = 'remedial';
-    case Quiz = 'quiz';
-}
-```
-
-**Penjelasan Kode — `app/Enums/XpActivityType.php`**
-- **Fungsi & Tujuan:** Mengklasifikasikan sumber transaksi XP di tabel `xp_transactions`.
-- **Penjelasan Kode:** Bersinergi dengan unique constraint `(user_id, activity_type, reference_id)` agar hadiah XP (`lesson` +10, `remedial` +5, `quiz` +25) tidak pernah diberikan ganda.
-
-#### Langkah dan Kode Lengkap: 5 Migrasi Skema DB Utuh (25 Tabel Domain)
-
-##### 1. `database/migrations/0001_01_01_000000_create_users_table.php` `[UBAH]`
-
-```php
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        Schema::create('users', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('username', 50)->nullable()->unique();
-            $table->string('email')->nullable()->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->rememberToken();
-            $table->timestamps();
-        });
-
-        Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
-            $table->string('token');
-            $table->timestamp('created_at')->nullable();
-        });
-
-        Schema::create('sessions', function (Blueprint $table) {
-            $table->string('id')->primary();
-            $table->foreignUuid('user_id')->nullable()->index();
-            $table->string('ip_address', 45)->nullable();
-            $table->text('user_agent')->nullable();
-            $table->longText('payload');
-            $table->integer('last_activity')->index();
-        });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('sessions');
-        Schema::dropIfExists('password_reset_tokens');
-        Schema::dropIfExists('users');
-    }
-};
-```
-
-**Penjelasan Kode — `database/migrations/0001_01_01_000000_create_users_table.php`**
-- **Fungsi & Tujuan:** Membentuk tabel autentikasi `users` (UUID PK) beserta `password_reset_tokens` dan `sessions` yang kompatibel dengan UUID.
+**Penjelasan Kode — `routes/web.php` (`[UBAH → INTEGRASI BACKEND]`)**
+- **Fungsi & Tujuan:** Menggantikan rute `[SEMENTARA / MOCK]` dengan rute Auth nyata (`WelcomeController`, `LoginController`, `RegisterController`, `LogoutController`) serta 3 rute placeholder berproteksi `['auth', 'role:...']`.
 - **Penjelasan Kode:**
-  - Kolom `username` dan `email` sama-sama `nullable()->unique()`: Admin login memakai `username` (`email = null`), sedangkan Pelajar mendaftar memakai `email` (`username = null`).
-  - Tabel `sessions` memakai `foreignUuid('user_id')->nullable()->index()` agar `SESSION_DRIVER=database` dapat menyimpan UUID pengguna 36 karakter.
-- **Breakdown Query & Skema/Transaksi:**
-  - Di MySQL dan SQLite, indeks `UNIQUE` pada kolom `nullable` mengizinkan banyak nilai `NULL` sambil tetap mencegah duplikasi `username` maupun `email` yang terisi.
-
-##### 2. `database/migrations/2026_01_01_000001_create_profiles_table.php` `[BARU]`
+  - Middleware `guest` mencegah pengguna yang sudah login membuka `/login` atau `/register` lagi.
+  - Tiga placeholder (`learner.home`, `admin.dashboard`, `preview.path`) sudah menegakkan middleware RBAC server yang sesungguhnya, sehingga pengalihan pasca-login/register dan penolakan HTTP `403` langsung aktif sejak Increment 1A.
+##### 2. `app/Http/Controllers/WelcomeController.php` `[BARU]`
 
 ```php
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Http\Controllers;
 
-return new class extends Migration
+use Inertia\Inertia;
+use Inertia\Response;
+
+class WelcomeController extends Controller
 {
-    public function up(): void
+    public function index(): Response
     {
-        Schema::create('profiles', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreign('id')->references('id')->on('users')->cascadeOnDelete();
-            $table->string('full_name', 150);
-            $table->enum('role', ['admin', 'learner'])->default('learner');
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-        });
+        return Inertia::render('Welcome');
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('profiles');
-    }
-};
+}
 ```
 
-**Penjelasan Kode — `database/migrations/2026_01_01_000001_create_profiles_table.php`**
-- **Fungsi & Tujuan:** Menyimpan profil domain pengguna (`full_name`, `role`, `is_active`) dengan pola *Shared Primary Key* 1:1 terhadap `users`.
-- **Penjelasan Kode:** Kolom `role` menggunakan `enum('role', ['admin', 'learner'])` dengan default `'learner'` dan `is_active` default `true`.
-- **Breakdown Query & Skema/Transaksi:**
-  - `$table->uuid('id')->primary()` diikuti `$table->foreign('id')->references('id')->on('users')->cascadeOnDelete()` menjamin integritas 1:1 antara `users` dan `profiles`; seluruh tabel domain lain mereferensikan `profiles.id` sebagai `user_id`.
+**Penjelasan Kode — `app/Http/Controllers/WelcomeController.php`**
+- **Fungsi & Tujuan:** *Thin controller* untuk halaman landing publik `/`.
+- **Penjelasan Kode:** Merender komponen `Welcome`; data sesi `auth.user` disuplai otomatis oleh `HandleInertiaRequests`.
 
-##### 3. `database/migrations/2026_01_01_000002_create_curriculum_tables.php` `[BARU]`
+##### 3. `app/Http/Controllers/Auth/RegisterController.php` `[BARU]`
 
 ```php
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Http\Controllers\Auth;
 
-return new class extends Migration
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Profile;
+use App\Models\Unit;
+use App\Models\UnitUnlock;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class RegisterController extends Controller
 {
-    public function up(): void
+    public function create(): Response
     {
-        Schema::create('units', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('title', 200);
-            $table->text('description')->nullable();
-            $table->integer('order_number')->unique();
-            $table->enum('status', ['draft', 'published'])->default('draft');
-            $table->timestamps();
-        });
-
-        Schema::create('lessons', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('unit_id')->constrained('units')->cascadeOnDelete();
-            $table->string('title', 200);
-            $table->text('description')->nullable();
-            $table->text('objective')->nullable();
-            $table->integer('order_number');
-            $table->integer('content_version')->default(1);
-            $table->enum('status', ['draft', 'published'])->default('draft');
-            $table->timestamps();
-
-            $table->unique(['unit_id', 'order_number']);
-        });
-
-        Schema::create('lesson_activities', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->enum('activity_type', ['material', 'exercise']);
-            $table->string('title', 200);
-            $table->text('instruction')->nullable();
-            $table->integer('order_number');
-            $table->boolean('is_required')->default(true);
-            $table->timestamps();
-        });
-
-        Schema::create('lesson_materials', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('activity_id')->unique()->constrained('lesson_activities')->cascadeOnDelete();
-            $table->text('content');
-            $table->text('explanation')->nullable();
-            $table->integer('estimated_duration')->nullable();
-            $table->timestamps();
-        });
-
-        Schema::create('vocabularies', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('unit_id')->nullable()->constrained('units')->nullOnDelete();
-            $table->foreignUuid('first_lesson_id')->nullable()->constrained('lessons')->nullOnDelete();
-            $table->string('pasan_word', 200);
-            $table->string('indonesian_meaning', 255);
-            $table->string('category', 100)->nullable();
-            $table->text('source_note')->nullable();
-            $table->enum('validation_status', ['draft', 'published'])->default('draft');
-            $table->timestamps();
-        });
-
-        Schema::create('material_vocabularies', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('material_id')->constrained('lesson_materials')->cascadeOnDelete();
-            $table->foreignUuid('vocabulary_id')->constrained('vocabularies')->cascadeOnDelete();
-            $table->integer('order_number')->default(1);
-        });
-
-        Schema::create('material_examples', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('material_id')->constrained('lesson_materials')->cascadeOnDelete();
-            $table->text('pasan_text');
-            $table->text('indonesian_translation');
-            $table->integer('order_number')->default(1);
-        });
+        return Inertia::render('Auth/Register');
     }
 
-    public function down(): void
+    public function store(RegisterRequest $request): RedirectResponse
     {
-        Schema::dropIfExists('material_examples');
-        Schema::dropIfExists('material_vocabularies');
-        Schema::dropIfExists('vocabularies');
-        Schema::dropIfExists('lesson_materials');
-        Schema::dropIfExists('lesson_activities');
-        Schema::dropIfExists('lessons');
-        Schema::dropIfExists('units');
+        $user = DB::transaction(function () use ($request) {
+            $user = User::create([
+                'email' => $request->string('email')->lower()->toString(),
+                'password' => Hash::make($request->string('password')->toString()),
+            ]);
+
+            $profile = Profile::create([
+                'id' => $user->id,
+                'full_name' => $request->string('full_name')->trim()->toString(),
+                'role' => UserRole::Learner,
+                'is_active' => true,
+            ]);
+
+            $unitOne = Unit::where('order_number', 1)->first();
+            if ($unitOne) {
+                UnitUnlock::firstOrCreate(
+                    [
+                        'user_id' => $profile->id,
+                        'unit_id' => $unitOne->id,
+                    ],
+                    ['unlocked_at' => now()]
+                );
+            }
+
+            return $user;
+        });
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('learner.home');
     }
-};
+}
 ```
 
-**Penjelasan Kode — `database/migrations/2026_01_01_000002_create_curriculum_tables.php`**
-- **Fungsi & Tujuan:** Membuat 7 tabel inti kurikulum dan kamus (`units`, `lessons`, `lesson_activities`, `lesson_materials`, `vocabularies`, `material_vocabularies`, `material_examples`).
+**Penjelasan Kode — `app/Http/Controllers/Auth/RegisterController.php`**
+- **Fungsi & Tujuan:** Membuat akun `learner` baru, profilnya, sekaligus membuka Bagian 1 (`order_number = 1`) di `unit_unlocks` dalam satu transaksi atomik (Aturan Domain 8).
 - **Penjelasan Kode:**
-  - `units.status`, `lessons.status`, dan `vocabularies.validation_status` seragam memakai `['draft', 'published']`.
-  - `vocabularies.first_lesson_id` bernilai `nullable()->nullOnDelete()`: entri kamus mandiri Admin membiarkan kolom ini `NULL`, sedangkan kosakata milik materi pelajaran mengisinya dengan `lesson_id`.
+  - `'role' => UserRole::Learner` ditetapkan mutlak di server meskipun pengirim menyisipkan `'role' => 'admin'`.
+  - `Auth::login($user)` dan `$request->session()->regenerate()` mengamankan sesi baru sebelum mengalihkan ke `learner.home`.
 - **Breakdown Query & Skema/Transaksi:**
-  - `unique(['unit_id', 'order_number'])` pada `lessons` mencegah nomor urut pelajaran kembar dalam satu bagian.
-  - `activity_id` pada `lesson_materials` bersifat `unique()` sehingga satu aktivitas bertipe `material` maksimal memiliki satu kartu materi.
+  - **`DB::transaction(...)`:** Mengikat pembuatan `users`, `profiles`, dan `unit_unlocks` (untuk Bagian 1) sebagai satu kesatuan atomik sehingga tidak ada Pelajar baru yang gagal membuka Bagian 1.
 
-##### 4. `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php` `[BARU]`
+##### 4. `app/Http/Controllers/Auth/LoginController.php` `[BARU]`
 
 ```php
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Http\Controllers\Auth;
 
-return new class extends Migration
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class LoginController extends Controller
 {
-    public function up(): void
+    public function create(): Response
     {
-        Schema::create('lesson_questions', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('activity_id')->constrained('lesson_activities')->cascadeOnDelete();
-            $table->enum('question_type', ['multiple_choice', 'word_order', 'matching', 'fill_blank']);
-            $table->text('question_text');
-            $table->json('question_data');
-            $table->text('explanation')->nullable();
-            $table->decimal('points', 6, 2)->default(10.00);
-            $table->integer('order_number')->default(1);
-        });
-
-        Schema::create('lesson_question_answer_keys', function (Blueprint $table) {
-            $table->foreignUuid('question_id')->primary()->constrained('lesson_questions')->cascadeOnDelete();
-            $table->json('answer_key');
-        });
-
-        Schema::create('unit_quizzes', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('unit_id')->unique()->constrained('units')->cascadeOnDelete();
-            $table->string('title', 200);
-            $table->text('description')->nullable();
-            $table->decimal('passing_score', 5, 2)->default(75.00);
-            $table->integer('content_version')->default(1);
-            $table->enum('status', ['draft', 'published'])->default('draft');
-            $table->timestamps();
-        });
-
-        Schema::create('quiz_questions', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('quiz_id')->constrained('unit_quizzes')->cascadeOnDelete();
-            $table->foreignUuid('primary_lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->enum('question_type', ['multiple_choice', 'word_order', 'matching', 'fill_blank']);
-            $table->text('question_text');
-            $table->json('question_data');
-            $table->text('explanation')->nullable();
-            $table->decimal('points', 6, 2)->default(10.00);
-            $table->integer('order_number')->default(1);
-        });
-
-        Schema::create('quiz_question_answer_keys', function (Blueprint $table) {
-            $table->foreignUuid('question_id')->primary()->constrained('quiz_questions')->cascadeOnDelete();
-            $table->json('answer_key');
-        });
+        return Inertia::render('Auth/Login');
     }
 
-    public function down(): void
+    public function store(LoginRequest $request): RedirectResponse
     {
-        Schema::dropIfExists('quiz_question_answer_keys');
-        Schema::dropIfExists('quiz_questions');
-        Schema::dropIfExists('unit_quizzes');
-        Schema::dropIfExists('lesson_question_answer_keys');
-        Schema::dropIfExists('lesson_questions');
+        $loginInput = Str::lower(trim($request->string('login')->toString()));
+        $throttleKey = Str::transliterate($loginInput.'|'.$request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'login' => "Terlalu banyak percobaan masuk. Coba lagi dalam {$seconds} detik.",
+            ]);
+        }
+
+        $field = str_contains($loginInput, '@') ? 'email' : 'username';
+        $credentials = [
+            $field => $loginInput,
+            'password' => $request->string('password')->toString(),
+        ];
+
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::hit($throttleKey, 60);
+
+            throw ValidationException::withMessages([
+                'login' => 'Email/username atau password tidak sesuai.',
+            ]);
+        }
+
+        $user = Auth::user()->load('profile');
+        $profile = $user->profile;
+
+        if (! $profile || ! $profile->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'login' => 'Email/username atau password tidak sesuai, atau akun sedang dinonaktifkan.',
+            ]);
+        }
+
+        RateLimiter::clear($throttleKey);
+        $request->session()->regenerate();
+
+        return match ($profile->role) {
+            UserRole::Admin => redirect()->route('admin.dashboard'),
+            UserRole::Learner => redirect()->route('learner.home'),
+        };
     }
-};
+}
 ```
 
-**Penjelasan Kode — `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php`**
-- **Fungsi & Tujuan:** Membentuk 5 tabel soal dan kuis bagian (`lesson_questions`, `lesson_question_answer_keys`, `unit_quizzes`, `quiz_questions`, `quiz_question_answer_keys`).
-- **Penjelasan Kode:**
-  - `question_type` mendukung keempat tipe soal: `multiple_choice`, `word_order`, `matching`, `fill_blank`.
-  - `unit_quizzes.passing_score` bernilai default `75.00`, dan `quiz_questions.primary_lesson_id` bersifat wajib (`NOT NULL`) sebagai dasar pengelompokan kesalahan remedial adaptif.
-- **Breakdown Query & Skema/Transaksi:**
-  - **Pemisahan Tabel Kunci Jawaban (Aturan Domain 1):** `lesson_question_answer_keys` dan `quiz_question_answer_keys` dipisah dari tabel soal dengan `question_id` sebagai PK sekaligus FK `cascadeOnDelete()`. Controller Pelajar hanya membaca tabel soal, sehingga kunci jawaban tidak pernah ikut terkirim ke browser.
+**Penjelasan Kode — `app/Http/Controllers/Auth/LoginController.php`**
+- **Fungsi & Tujuan:** Menangani login `username`/`email` dengan *rate limiting* (maks. 5 kali / 60 detik), pemeriksaan `is_active`, regenerasi sesi, dan pengalihan per peran.
+- **Penjelasan Kode:** `str_contains($loginInput, '@') ? 'email' : 'username'` mendeteksi jenis kredensial secara otomatis, sedangkan `match ($profile->role)` mengarahkan ke `admin.dashboard` atau `learner.home`.
 
-##### 5. `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php` `[BARU]`
+##### 5. `app/Http/Controllers/Auth/LogoutController.php` `[BARU]`
 
 ```php
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Http\Controllers\Auth;
 
-return new class extends Migration
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class LogoutController extends Controller
 {
-    public function up(): void
+    public function destroy(Request $request): RedirectResponse
     {
-        Schema::create('unit_unlocks', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('unit_id')->constrained('units')->cascadeOnDelete();
-            $table->timestamp('unlocked_at');
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-            $table->unique(['user_id', 'unit_id']);
-        });
-
-        Schema::create('learner_lesson_progress', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->integer('completed_content_version')->nullable();
-            $table->decimal('best_score', 5, 2)->nullable();
-            $table->enum('status', ['in_progress', 'completed'])->default('in_progress');
-            $table->timestamp('completed_at')->nullable();
-
-            $table->unique(['user_id', 'lesson_id']);
-        });
-
-        Schema::create('quiz_attempts', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('quiz_id')->constrained('unit_quizzes')->cascadeOnDelete();
-            $table->integer('attempt_number');
-            $table->decimal('score', 5, 2)->nullable();
-            $table->enum('status', ['in_progress', 'passed', 'failed'])->default('in_progress');
-            $table->integer('content_version');
-            $table->timestamp('started_at');
-            $table->timestamp('completed_at')->nullable();
-        });
-
-        Schema::create('quiz_responses', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('attempt_id')->constrained('quiz_attempts')->cascadeOnDelete();
-            $table->foreignUuid('question_id')->constrained('quiz_questions')->cascadeOnDelete();
-            $table->json('response_data');
-            $table->boolean('is_correct');
-            $table->decimal('earned_points', 6, 2);
-            $table->timestamp('submitted_at');
-
-            $table->unique(['attempt_id', 'question_id']);
-        });
-
-        Schema::create('remedial_assignments', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('quiz_attempt_id')->constrained('quiz_attempts')->cascadeOnDelete();
-            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->integer('error_count');
-            $table->integer('priority_order');
-            $table->integer('content_version');
-            $table->enum('status', ['pending', 'in_progress', 'completed'])->default('pending');
-            $table->timestamp('created_at');
-            $table->timestamp('completed_at')->nullable();
-        });
-
-        Schema::create('lesson_activity_progress', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->foreignUuid('activity_id')->constrained('lesson_activities')->cascadeOnDelete();
-            $table->enum('progress_type', ['regular', 'remedial'])->default('regular');
-            $table->foreignUuid('remedial_assignment_id')->nullable()->constrained('remedial_assignments')->cascadeOnDelete();
-            $table->enum('status', ['not_started', 'completed'])->default('not_started');
-            $table->timestamp('completed_at')->nullable();
-        });
-
-        Schema::create('lesson_attempts', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
-            $table->enum('attempt_type', ['regular', 'remedial'])->default('regular');
-            $table->foreignUuid('remedial_assignment_id')->nullable()->constrained('remedial_assignments')->cascadeOnDelete();
-            $table->integer('attempt_number');
-            $table->decimal('score', 5, 2)->nullable();
-            $table->enum('status', ['in_progress', 'passed', 'failed'])->default('in_progress');
-            $table->integer('content_version');
-            $table->timestamp('started_at');
-            $table->timestamp('completed_at')->nullable();
-        });
-
-        Schema::create('lesson_responses', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('attempt_id')->constrained('lesson_attempts')->cascadeOnDelete();
-            $table->foreignUuid('question_id')->constrained('lesson_questions')->cascadeOnDelete();
-            $table->json('response_data');
-            $table->boolean('is_correct');
-            $table->decimal('earned_points', 6, 2);
-            $table->timestamp('submitted_at');
-
-            $table->unique(['attempt_id', 'question_id']);
-        });
-
-        Schema::create('xp_transactions', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->enum('activity_type', ['lesson', 'remedial', 'quiz']);
-            $table->uuid('reference_id');
-            $table->integer('xp_amount');
-            $table->timestamp('created_at');
-
-            $table->unique(['user_id', 'activity_type', 'reference_id']);
-        });
-
-        Schema::create('badges', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('code', 100)->unique();
-            $table->string('name', 150);
-            $table->text('description');
-            $table->string('icon', 100);
-        });
-
-        Schema::create('user_badges', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
-            $table->foreignUuid('badge_id')->constrained('badges')->cascadeOnDelete();
-            $table->timestamp('awarded_at');
-
-            $table->unique(['user_id', 'badge_id']);
-        });
+        return redirect()->route('welcome');
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('user_badges');
-        Schema::dropIfExists('badges');
-        Schema::dropIfExists('xp_transactions');
-        Schema::dropIfExists('lesson_responses');
-        Schema::dropIfExists('lesson_attempts');
-        Schema::dropIfExists('lesson_activity_progress');
-        Schema::dropIfExists('remedial_assignments');
-        Schema::dropIfExists('quiz_responses');
-        Schema::dropIfExists('quiz_attempts');
-        Schema::dropIfExists('learner_lesson_progress');
-        Schema::dropIfExists('unit_unlocks');
-    }
-};
+}
 ```
 
-**Penjelasan Kode — `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php`**
-- **Fungsi & Tujuan:** Membuat 11 tabel progres pembelajaran, percobaan latihan/kuis, tugas remedial, buku besar XP, dan lencana (`unit_unlocks` sampai `user_badges`), melengkapi total **25 tabel domain** PASANKU.
+**Penjelasan Kode — `app/Http/Controllers/Auth/LogoutController.php`**
+- **Fungsi & Tujuan:** Mengakhiri sesi pengguna secara bersih.
+- **Penjelasan Kode:** Menginvalidasi sesi dan meregenerasi token CSRF sebelum redirect ke `welcome`.
+
+##### 6. `app/Http/Requests/Auth/RegisterRequest.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
+
+class RegisterRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'full_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ];
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Requests/Auth/RegisterRequest.php`**
+- **Fungsi & Tujuan:** Memvalidasi input pendaftaran Pelajar pada batas kepercayaan sebelum menyentuh controller.
+- **Penjelasan Kode:** Field `role` tidak masuk ke `rules()` sehingga manipulasi input peran dari browser diabaikan sepenuhnya.
+
+##### 7. `app/Http/Requests/Auth/LoginRequest.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class LoginRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+            'remember' => ['boolean'],
+        ];
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Requests/Auth/LoginRequest.php`**
+- **Fungsi & Tujuan:** Memvalidasi input login multi-identitas (`email` atau `username`).
+- **Penjelasan Kode:** Field `login` memakai aturan `string` agar username `admin` lolos validasi.
+
+##### 8. `app/Http/Middleware/EnsureUserHasRole.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+class EnsureUserHasRole
+{
+    public function handle(Request $request, Closure $next, string ...$roles): Response
+    {
+        $user = $request->user();
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
+        $profile = $user->profile;
+        if (! $profile || ! $profile->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            abort(403, 'Akun Anda tidak aktif.');
+        }
+
+        if (! in_array($profile->role->value, $roles, true)) {
+            abort(403, 'Anda tidak memiliki izin mengakses halaman ini.');
+        }
+
+        return $next($request);
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Middleware/EnsureUserHasRole.php`**
+- **Fungsi & Tujuan:** Menegakkan RBAC dan pemeriksaan status aktif akun di sisi server (Aturan Domain 7).
 - **Penjelasan Kode:**
-  - `lesson_activity_progress` dan `lesson_attempts` memisahkan `progress_type`/`attempt_type` (`regular` vs `remedial`) beserta FK opsional `remedial_assignment_id` agar aktivitas remedial tidak menimpa progres reguler.
-  - `badges.code` berindeks `unique` untuk lookup deterministik oleh `GamificationService`.
+  - Akun nonaktif (`! $profile->is_active`) dilogout paksa, sesinya diinvalidasi, token CSRF diregenerasi, lalu ditolak dengan HTTP `403`.
+  - Akses lintas peran (`admin` vs `learner`) ditolak dengan `abort(403, ...)` memakai perbandingan ketat (`strict: true`).
+
+##### 9. `app/Http/Middleware/HandleInertiaRequests.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\XpTransaction;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    public function share(Request $request): array
+    {
+        $user = $request->user()?->loadMissing('profile');
+        $profile = $user?->profile;
+
+        return [
+            ...parent::share($request),
+            'auth' => [
+                'user' => $user && $profile ? [
+                    'id' => $user->id,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'full_name' => $profile->full_name,
+                    'role' => $profile->role->value,
+                    'is_active' => $profile->is_active,
+                    'total_xp' => (int) XpTransaction::where('user_id', $profile->id)->sum('xp_amount'),
+                ] : null,
+            ],
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
+                'lesson_result' => fn () => $request->session()->get('lesson_result'),
+                'quiz_result' => fn () => $request->session()->get('quiz_result'),
+                'preview_result' => fn () => $request->session()->get('preview_result'),
+            ],
+        ];
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php`**
+- **Fungsi & Tujuan:** Menyuntikkan *shared props* global (`auth.user` beserta `total_xp` serta seluruh kanal `flash`) ke setiap halaman Inertia.
+- **Penjelasan Kode:**
+  - Karena tabel `xp_transactions` dan model `XpTransaction` disiapkan pada Task 1.4–1.5 di bawah, `total_xp` langsung dihitung aman dari sekarang (bernilai `0` bagi akun baru).
+  - Kanal `flash` (`lesson_feedback`, `lesson_result`, `quiz_result`, `preview_result`) siap dipakai controller pada Increment 1C hingga 3B tanpa perlu mengubah middleware ini lagi.
 - **Breakdown Query & Skema/Transaksi:**
-  - `xp_transactions` mengunci `unique(['user_id', 'activity_type', 'reference_id'])` di level skema DB sehingga klaim XP tidak pernah ganda bahkan saat terjadi *race condition*.
-  - `unit_unlocks` (`unique(['user_id', 'unit_id'])`), `learner_lesson_progress` (`unique(['user_id', 'lesson_id'])`), `lesson_responses` (`unique(['attempt_id', 'question_id'])`), `quiz_responses` (`unique(['attempt_id', 'question_id'])`), dan `user_badges` (`unique(['user_id', 'badge_id'])`) menjaga integritas data tanpa baris duplikat.
+  - Proyeksi kolom eksplisit pada `'user'` menjamin kolom sensitif (`password`, `remember_token`) tidak pernah terserialisasi ke JSON `data-page` di browser.
+
+##### 10. `bootstrap/app.php` `[UBAH]`
+
+```php
+<?php
+
+use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [
+            HandleInertiaRequests::class,
+        ]);
+
+        $middleware->alias([
+            'role' => EnsureUserHasRole::class,
+        ]);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+    })->create();
+```
+
+**Penjelasan Kode — `bootstrap/app.php`**
+- **Fungsi & Tujuan:** Mendaftarkan `HandleInertiaRequests` ke grup middleware `web` dan alias `'role'` ke `EnsureUserHasRole`.
+- **Penjelasan Kode:** `$middleware->alias(['role' => EnsureUserHasRole::class])` memungkinkan penulisan `role:learner` dan `role:admin` di `routes/web.php`.
 
 ---
 
@@ -4438,6 +4318,610 @@ class DatabaseSeeder extends Seeder
 - **Fungsi & Tujuan:** Mengorkestrasi urutan seeder utama saat `php artisan db:seed` atau `php artisan migrate:fresh --seed` dijalankan.
 - **Penjelasan Kode:** Menjalankan `InitialAdminSeeder`, `InitialCurriculumSeeder`, `BadgeSeeder`, lalu `SectionOneContentSeeder` secara berurutan agar `Unit 1` dan `UnitQuiz 1` sudah ada sebelum diisi konten Bagian 1.
 
+---
+
+### Task 1.5: Menulis 7 Enum PHP dan Seluruh Migrasi Skema Database Utuh (25 Tabel Domain)
+
+#### Tujuan dan Konsep
+
+Sesuai arsitektur PASANKU di [DATABASE_SCHEMA.md](../docs/DATABASE_SCHEMA.md), seluruh **7 Enum PHP** dan **25 tabel domain** diterapkan utuh sejak Increment 1 agar fondasi relasi antar-modul (kurikulum, kosakata kamus, 4 tipe soal + kunci terpisah, progres aktivitas/lesson, kuis, remedial, XP, dan lencana) langsung tersedia dan konsisten di MySQL maupun SQLite `:memory:`.
+
+> **Catatan Riwayat Migrasi Repositori:** Pada repositori referensi, penyederhanaan kolom (penambahan `username` & `email` nullable di `users`, penyatuan 4 tipe soal `QuestionType`, serta penghapusan peran `validator` dan tabel `content_reviews`) tercatat pada tiga migrasi evolusi (`2026_01_02_000001_add_username_to_users_table.php`, `2026_01_03_000001_update_question_types_enum.php`, dan `2026_01_04_000001_remove_validator_and_content_reviews.php`). Dalam panduan pembangunan bersih dari awal ini, seluruh perbaikan tersebut sudah dikonsolidasikan langsung ke dalam **5 berkas migrasi final** (ditambah 2 migrasi bawaan Laravel `create_cache_table` dan `create_jobs_table`) sehingga menghasilkan struktur 25 tabel domain yang identik 100% dengan kondisi akhir repositori.
+
+#### Berkas yang Dibuat atau Diubah
+
+- **7 Enum PHP (`app/Enums/`):**
+  - `app/Enums/UserRole.php` `[BARU]`
+  - `app/Enums/ContentStatus.php` `[BARU]`
+  - `app/Enums/ActivityType.php` `[BARU]`
+  - `app/Enums/QuestionType.php` `[BARU]`
+  - `app/Enums/AttemptStatus.php` `[BARU]`
+  - `app/Enums/RemedialStatus.php` `[BARU]`
+  - `app/Enums/XpActivityType.php` `[BARU]`
+- **5 Berkas Migrasi Utuh (`database/migrations/`):**
+  - `database/migrations/0001_01_01_000000_create_users_table.php` `[UBAH]`
+  - `database/migrations/2026_01_01_000001_create_profiles_table.php` `[BARU]`
+  - `database/migrations/2026_01_01_000002_create_curriculum_tables.php` `[BARU]`
+  - `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php` `[BARU]`
+  - `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php` `[BARU]`
+
+*(Dua migrasi sistem bawaan Laravel: `0001_01_01_000001_create_cache_table.php` dan `0001_01_01_000002_create_jobs_table.php` tetap dibiarkan apa adanya.)*
+
+#### Langkah dan Kode Lengkap: 7 Enum PHP
+
+Buat direktori `app/Enums/` dan ketujuh *Backed String Enum* berikut:
+
+##### 1. `app/Enums/UserRole.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum UserRole: string
+{
+    case Admin = 'admin';
+    case Learner = 'learner';
+}
+```
+
+**Penjelasan Kode — `app/Enums/UserRole.php`**
+- **Fungsi & Tujuan:** Mendefinisikan dua peran akses resmi PASANKU (`admin` dan `learner`) agar tidak memakai string mentah di middleware, controller, maupun model.
+- **Penjelasan Kode:** Kasus `Admin = 'admin'` dan `Learner = 'learner'` dipetakan ke kolom `profiles.role`.
+
+##### 2. `app/Enums/ContentStatus.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum ContentStatus: string
+{
+    case Draft = 'draft';
+    case Published = 'published';
+}
+```
+
+**Penjelasan Kode — `app/Enums/ContentStatus.php`**
+- **Fungsi & Tujuan:** Mengunci siklus status konten langsung dua tahap (`draft ⇄ published`) untuk `Unit`, `Lesson`, `UnitQuiz`, dan `Vocabulary` tanpa antrean tinjauan manual.
+- **Penjelasan Kode:** Hanya konten berstatus `ContentStatus::Published` (`'published'`) yang boleh tampil ke Pelajar (Aturan Domain 11).
+
+##### 3. `app/Enums/ActivityType.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum ActivityType: string
+{
+    case Material = 'material';
+    case Exercise = 'exercise';
+}
+```
+
+**Penjelasan Kode — `app/Enums/ActivityType.php`**
+- **Fungsi & Tujuan:** Membedakan dua jenis aktivitas terurut di dalam sebuah `Lesson`: kartu materi (`material`) dan blok latihan soal (`exercise`).
+- **Penjelasan Kode:** Kolom `lesson_activities.activity_type` di-cast ke enum ini untuk menentukan apakah aktivitas terhubung ke `lesson_materials` atau `lesson_questions`.
+
+##### 4. `app/Enums/QuestionType.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum QuestionType: string
+{
+    case MultipleChoice = 'multiple_choice';
+    case WordOrder = 'word_order';
+    case Matching = 'matching';
+    case FillBlank = 'fill_blank';
+}
+```
+
+**Penjelasan Kode — `app/Enums/QuestionType.php`**
+- **Fungsi & Tujuan:** Menetapkan empat jenis soal terstruktur yang didukung oleh `lesson_questions` dan `quiz_questions` (Aturan Domain 4).
+- **Penjelasan Kode:** Mencakup `multiple_choice` (pilihan ganda dua arah terjemahan), `word_order` (susun balok kata), `matching` (mencocokkan pasangan dengan penilaian parsial), dan `fill_blank` (melengkapi kalimat).
+
+##### 5. `app/Enums/AttemptStatus.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum AttemptStatus: string
+{
+    case InProgress = 'in_progress';
+    case Passed = 'passed';
+    case Failed = 'failed';
+}
+```
+
+**Penjelasan Kode — `app/Enums/AttemptStatus.php`**
+- **Fungsi & Tujuan:** Menyatakan status pengerjaan pada tabel `lesson_attempts` dan `quiz_attempts`.
+- **Penjelasan Kode:** Bernilai `in_progress` selama sesi berjalan, lalu berubah menjadi `passed` (nilai ≥ 75) atau `failed` (nilai < 75) ketika diselesaikan di server.
+
+##### 6. `app/Enums/RemedialStatus.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum RemedialStatus: string
+{
+    case Pending = 'pending';
+    case InProgress = 'in_progress';
+    case Completed = 'completed';
+}
+```
+
+**Penjelasan Kode — `app/Enums/RemedialStatus.php`**
+- **Fungsi & Tujuan:** Melacak siklus tugas rekomendasi remedial pada `remedial_assignments` setelah Kuis Bagian gagal.
+- **Penjelasan Kode:** Kuis ulang diblokir selama masih ada tugas remedial terbaru yang berstatus `pending` atau `in_progress` hingga seluruhnya menjadi `completed`.
+
+##### 7. `app/Enums/XpActivityType.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Enums;
+
+enum XpActivityType: string
+{
+    case Lesson = 'lesson';
+    case Remedial = 'remedial';
+    case Quiz = 'quiz';
+}
+```
+
+**Penjelasan Kode — `app/Enums/XpActivityType.php`**
+- **Fungsi & Tujuan:** Mengklasifikasikan sumber transaksi XP di tabel `xp_transactions`.
+- **Penjelasan Kode:** Bersinergi dengan unique constraint `(user_id, activity_type, reference_id)` agar hadiah XP (`lesson` +10, `remedial` +5, `quiz` +25) tidak pernah diberikan ganda.
+
+#### Langkah dan Kode Lengkap: 5 Migrasi Skema DB Utuh (25 Tabel Domain)
+
+##### 1. `database/migrations/0001_01_01_000000_create_users_table.php` `[UBAH]`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('username', 50)->nullable()->unique();
+            $table->string('email')->nullable()->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+
+        Schema::create('sessions', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->foreignUuid('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('sessions');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('users');
+    }
+};
+```
+
+**Penjelasan Kode — `database/migrations/0001_01_01_000000_create_users_table.php`**
+- **Fungsi & Tujuan:** Membentuk tabel autentikasi `users` (UUID PK) beserta `password_reset_tokens` dan `sessions` yang kompatibel dengan UUID.
+- **Penjelasan Kode:**
+  - Kolom `username` dan `email` sama-sama `nullable()->unique()`: Admin login memakai `username` (`email = null`), sedangkan Pelajar mendaftar memakai `email` (`username = null`).
+  - Tabel `sessions` memakai `foreignUuid('user_id')->nullable()->index()` agar `SESSION_DRIVER=database` dapat menyimpan UUID pengguna 36 karakter.
+- **Breakdown Query & Skema/Transaksi:**
+  - Di MySQL dan SQLite, indeks `UNIQUE` pada kolom `nullable` mengizinkan banyak nilai `NULL` sambil tetap mencegah duplikasi `username` maupun `email` yang terisi.
+
+##### 2. `database/migrations/2026_01_01_000001_create_profiles_table.php` `[BARU]`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('profiles', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreign('id')->references('id')->on('users')->cascadeOnDelete();
+            $table->string('full_name', 150);
+            $table->enum('role', ['admin', 'learner'])->default('learner');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('profiles');
+    }
+};
+```
+
+**Penjelasan Kode — `database/migrations/2026_01_01_000001_create_profiles_table.php`**
+- **Fungsi & Tujuan:** Menyimpan profil domain pengguna (`full_name`, `role`, `is_active`) dengan pola *Shared Primary Key* 1:1 terhadap `users`.
+- **Penjelasan Kode:** Kolom `role` menggunakan `enum('role', ['admin', 'learner'])` dengan default `'learner'` dan `is_active` default `true`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `$table->uuid('id')->primary()` diikuti `$table->foreign('id')->references('id')->on('users')->cascadeOnDelete()` menjamin integritas 1:1 antara `users` dan `profiles`; seluruh tabel domain lain mereferensikan `profiles.id` sebagai `user_id`.
+
+##### 3. `database/migrations/2026_01_01_000002_create_curriculum_tables.php` `[BARU]`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('units', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('title', 200);
+            $table->text('description')->nullable();
+            $table->integer('order_number')->unique();
+            $table->enum('status', ['draft', 'published'])->default('draft');
+            $table->timestamps();
+        });
+
+        Schema::create('lessons', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('unit_id')->constrained('units')->cascadeOnDelete();
+            $table->string('title', 200);
+            $table->text('description')->nullable();
+            $table->text('objective')->nullable();
+            $table->integer('order_number');
+            $table->integer('content_version')->default(1);
+            $table->enum('status', ['draft', 'published'])->default('draft');
+            $table->timestamps();
+
+            $table->unique(['unit_id', 'order_number']);
+        });
+
+        Schema::create('lesson_activities', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->enum('activity_type', ['material', 'exercise']);
+            $table->string('title', 200);
+            $table->text('instruction')->nullable();
+            $table->integer('order_number');
+            $table->boolean('is_required')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('lesson_materials', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('activity_id')->unique()->constrained('lesson_activities')->cascadeOnDelete();
+            $table->text('content');
+            $table->text('explanation')->nullable();
+            $table->integer('estimated_duration')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('vocabularies', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('unit_id')->nullable()->constrained('units')->nullOnDelete();
+            $table->foreignUuid('first_lesson_id')->nullable()->constrained('lessons')->nullOnDelete();
+            $table->string('pasan_word', 200);
+            $table->string('indonesian_meaning', 255);
+            $table->string('category', 100)->nullable();
+            $table->text('source_note')->nullable();
+            $table->enum('validation_status', ['draft', 'published'])->default('draft');
+            $table->timestamps();
+        });
+
+        Schema::create('material_vocabularies', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('material_id')->constrained('lesson_materials')->cascadeOnDelete();
+            $table->foreignUuid('vocabulary_id')->constrained('vocabularies')->cascadeOnDelete();
+            $table->integer('order_number')->default(1);
+        });
+
+        Schema::create('material_examples', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('material_id')->constrained('lesson_materials')->cascadeOnDelete();
+            $table->text('pasan_text');
+            $table->text('indonesian_translation');
+            $table->integer('order_number')->default(1);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('material_examples');
+        Schema::dropIfExists('material_vocabularies');
+        Schema::dropIfExists('vocabularies');
+        Schema::dropIfExists('lesson_materials');
+        Schema::dropIfExists('lesson_activities');
+        Schema::dropIfExists('lessons');
+        Schema::dropIfExists('units');
+    }
+};
+```
+
+**Penjelasan Kode — `database/migrations/2026_01_01_000002_create_curriculum_tables.php`**
+- **Fungsi & Tujuan:** Membuat 7 tabel inti kurikulum dan kamus (`units`, `lessons`, `lesson_activities`, `lesson_materials`, `vocabularies`, `material_vocabularies`, `material_examples`).
+- **Penjelasan Kode:**
+  - `units.status`, `lessons.status`, dan `vocabularies.validation_status` seragam memakai `['draft', 'published']`.
+  - `vocabularies.first_lesson_id` bernilai `nullable()->nullOnDelete()`: entri kamus mandiri Admin membiarkan kolom ini `NULL`, sedangkan kosakata milik materi pelajaran mengisinya dengan `lesson_id`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `unique(['unit_id', 'order_number'])` pada `lessons` mencegah nomor urut pelajaran kembar dalam satu bagian.
+  - `activity_id` pada `lesson_materials` bersifat `unique()` sehingga satu aktivitas bertipe `material` maksimal memiliki satu kartu materi.
+
+##### 4. `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php` `[BARU]`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('lesson_questions', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('activity_id')->constrained('lesson_activities')->cascadeOnDelete();
+            $table->enum('question_type', ['multiple_choice', 'word_order', 'matching', 'fill_blank']);
+            $table->text('question_text');
+            $table->json('question_data');
+            $table->text('explanation')->nullable();
+            $table->decimal('points', 6, 2)->default(10.00);
+            $table->integer('order_number')->default(1);
+        });
+
+        Schema::create('lesson_question_answer_keys', function (Blueprint $table) {
+            $table->foreignUuid('question_id')->primary()->constrained('lesson_questions')->cascadeOnDelete();
+            $table->json('answer_key');
+        });
+
+        Schema::create('unit_quizzes', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('unit_id')->unique()->constrained('units')->cascadeOnDelete();
+            $table->string('title', 200);
+            $table->text('description')->nullable();
+            $table->decimal('passing_score', 5, 2)->default(75.00);
+            $table->integer('content_version')->default(1);
+            $table->enum('status', ['draft', 'published'])->default('draft');
+            $table->timestamps();
+        });
+
+        Schema::create('quiz_questions', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('quiz_id')->constrained('unit_quizzes')->cascadeOnDelete();
+            $table->foreignUuid('primary_lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->enum('question_type', ['multiple_choice', 'word_order', 'matching', 'fill_blank']);
+            $table->text('question_text');
+            $table->json('question_data');
+            $table->text('explanation')->nullable();
+            $table->decimal('points', 6, 2)->default(10.00);
+            $table->integer('order_number')->default(1);
+        });
+
+        Schema::create('quiz_question_answer_keys', function (Blueprint $table) {
+            $table->foreignUuid('question_id')->primary()->constrained('quiz_questions')->cascadeOnDelete();
+            $table->json('answer_key');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('quiz_question_answer_keys');
+        Schema::dropIfExists('quiz_questions');
+        Schema::dropIfExists('unit_quizzes');
+        Schema::dropIfExists('lesson_question_answer_keys');
+        Schema::dropIfExists('lesson_questions');
+    }
+};
+```
+
+**Penjelasan Kode — `database/migrations/2026_01_01_000003_create_questions_and_quizzes_tables.php`**
+- **Fungsi & Tujuan:** Membentuk 5 tabel soal dan kuis bagian (`lesson_questions`, `lesson_question_answer_keys`, `unit_quizzes`, `quiz_questions`, `quiz_question_answer_keys`).
+- **Penjelasan Kode:**
+  - `question_type` mendukung keempat tipe soal: `multiple_choice`, `word_order`, `matching`, `fill_blank`.
+  - `unit_quizzes.passing_score` bernilai default `75.00`, dan `quiz_questions.primary_lesson_id` bersifat wajib (`NOT NULL`) sebagai dasar pengelompokan kesalahan remedial adaptif.
+- **Breakdown Query & Skema/Transaksi:**
+  - **Pemisahan Tabel Kunci Jawaban (Aturan Domain 1):** `lesson_question_answer_keys` dan `quiz_question_answer_keys` dipisah dari tabel soal dengan `question_id` sebagai PK sekaligus FK `cascadeOnDelete()`. Controller Pelajar hanya membaca tabel soal, sehingga kunci jawaban tidak pernah ikut terkirim ke browser.
+
+##### 5. `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php` `[BARU]`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('unit_unlocks', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('unit_id')->constrained('units')->cascadeOnDelete();
+            $table->timestamp('unlocked_at');
+
+            $table->unique(['user_id', 'unit_id']);
+        });
+
+        Schema::create('learner_lesson_progress', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->integer('completed_content_version')->nullable();
+            $table->decimal('best_score', 5, 2)->nullable();
+            $table->enum('status', ['in_progress', 'completed'])->default('in_progress');
+            $table->timestamp('completed_at')->nullable();
+
+            $table->unique(['user_id', 'lesson_id']);
+        });
+
+        Schema::create('quiz_attempts', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('quiz_id')->constrained('unit_quizzes')->cascadeOnDelete();
+            $table->integer('attempt_number');
+            $table->decimal('score', 5, 2)->nullable();
+            $table->enum('status', ['in_progress', 'passed', 'failed'])->default('in_progress');
+            $table->integer('content_version');
+            $table->timestamp('started_at');
+            $table->timestamp('completed_at')->nullable();
+        });
+
+        Schema::create('quiz_responses', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('attempt_id')->constrained('quiz_attempts')->cascadeOnDelete();
+            $table->foreignUuid('question_id')->constrained('quiz_questions')->cascadeOnDelete();
+            $table->json('response_data');
+            $table->boolean('is_correct');
+            $table->decimal('earned_points', 6, 2);
+            $table->timestamp('submitted_at');
+
+            $table->unique(['attempt_id', 'question_id']);
+        });
+
+        Schema::create('remedial_assignments', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('quiz_attempt_id')->constrained('quiz_attempts')->cascadeOnDelete();
+            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->integer('error_count');
+            $table->integer('priority_order');
+            $table->integer('content_version');
+            $table->enum('status', ['pending', 'in_progress', 'completed'])->default('pending');
+            $table->timestamp('created_at');
+            $table->timestamp('completed_at')->nullable();
+        });
+
+        Schema::create('lesson_activity_progress', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->foreignUuid('activity_id')->constrained('lesson_activities')->cascadeOnDelete();
+            $table->enum('progress_type', ['regular', 'remedial'])->default('regular');
+            $table->foreignUuid('remedial_assignment_id')->nullable()->constrained('remedial_assignments')->cascadeOnDelete();
+            $table->enum('status', ['not_started', 'completed'])->default('not_started');
+            $table->timestamp('completed_at')->nullable();
+        });
+
+        Schema::create('lesson_attempts', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('lesson_id')->constrained('lessons')->cascadeOnDelete();
+            $table->enum('attempt_type', ['regular', 'remedial'])->default('regular');
+            $table->foreignUuid('remedial_assignment_id')->nullable()->constrained('remedial_assignments')->cascadeOnDelete();
+            $table->integer('attempt_number');
+            $table->decimal('score', 5, 2)->nullable();
+            $table->enum('status', ['in_progress', 'passed', 'failed'])->default('in_progress');
+            $table->integer('content_version');
+            $table->timestamp('started_at');
+            $table->timestamp('completed_at')->nullable();
+        });
+
+        Schema::create('lesson_responses', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('attempt_id')->constrained('lesson_attempts')->cascadeOnDelete();
+            $table->foreignUuid('question_id')->constrained('lesson_questions')->cascadeOnDelete();
+            $table->json('response_data');
+            $table->boolean('is_correct');
+            $table->decimal('earned_points', 6, 2);
+            $table->timestamp('submitted_at');
+
+            $table->unique(['attempt_id', 'question_id']);
+        });
+
+        Schema::create('xp_transactions', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->enum('activity_type', ['lesson', 'remedial', 'quiz']);
+            $table->uuid('reference_id');
+            $table->integer('xp_amount');
+            $table->timestamp('created_at');
+
+            $table->unique(['user_id', 'activity_type', 'reference_id']);
+        });
+
+        Schema::create('badges', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('code', 100)->unique();
+            $table->string('name', 150);
+            $table->text('description');
+            $table->string('icon', 100);
+        });
+
+        Schema::create('user_badges', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('profiles')->cascadeOnDelete();
+            $table->foreignUuid('badge_id')->constrained('badges')->cascadeOnDelete();
+            $table->timestamp('awarded_at');
+
+            $table->unique(['user_id', 'badge_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('user_badges');
+        Schema::dropIfExists('badges');
+        Schema::dropIfExists('xp_transactions');
+        Schema::dropIfExists('lesson_responses');
+        Schema::dropIfExists('lesson_attempts');
+        Schema::dropIfExists('lesson_activity_progress');
+        Schema::dropIfExists('remedial_assignments');
+        Schema::dropIfExists('quiz_responses');
+        Schema::dropIfExists('quiz_attempts');
+        Schema::dropIfExists('learner_lesson_progress');
+        Schema::dropIfExists('unit_unlocks');
+    }
+};
+```
+
+**Penjelasan Kode — `database/migrations/2026_01_01_000004_create_learning_and_gamification_tables.php`**
+- **Fungsi & Tujuan:** Membuat 11 tabel progres pembelajaran, percobaan latihan/kuis, tugas remedial, buku besar XP, dan lencana (`unit_unlocks` sampai `user_badges`), melengkapi total **25 tabel domain** PASANKU.
+- **Penjelasan Kode:**
+  - `lesson_activity_progress` dan `lesson_attempts` memisahkan `progress_type`/`attempt_type` (`regular` vs `remedial`) beserta FK opsional `remedial_assignment_id` agar aktivitas remedial tidak menimpa progres reguler.
+  - `badges.code` berindeks `unique` untuk lookup deterministik oleh `GamificationService`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `xp_transactions` mengunci `unique(['user_id', 'activity_type', 'reference_id'])` di level skema DB sehingga klaim XP tidak pernah ganda bahkan saat terjadi *race condition*.
+  - `unit_unlocks` (`unique(['user_id', 'unit_id'])`), `learner_lesson_progress` (`unique(['user_id', 'lesson_id'])`), `lesson_responses` (`unique(['attempt_id', 'question_id'])`), `quiz_responses` (`unique(['attempt_id', 'question_id'])`), dan `user_badges` (`unique(['user_id', 'badge_id'])`) menjaga integritas data tanpa baris duplikat.
+
 #### Checkpoint Verifikasi Skema DB & Seeder
 
 Pastikan di `.env` kembali memakai `SESSION_DRIVER=database` dan `CACHE_STORE=database`, lalu jalankan migrasi & seeder:
@@ -4452,486 +4936,6 @@ php artisan migrate:fresh --seed
 **Penjelasan Kode — Verifikasi Migrasi 25 Tabel & Seeder Awal (PowerShell)**
 - **Fungsi & Tujuan:** Memvalidasi sintaks PHP dan membentuk seluruh 25 tabel domain beserta data awal di MySQL `pasanku`.
 - **Penjelasan Kode:** `php artisan migrate:fresh --seed` menjalankan ke-7 migrasi (5 migrasi domain + `cache` + `jobs`) dan menanamkan akun `admin`, 5 bagian kurikulum, 5 lencana, serta 5 pelajaran + 20 soal kuis Bagian 1.
-
----
-
-### Task 1.5: Middleware RBAC, Auth Controllers, dan `[UBAH → INTEGRASI BACKEND]` `routes/web.php`
-
-#### Tujuan dan Konsep
-
-Sekarang Anda menyambungkan UI Auth yang sudah lolos Checkpoint Visual pada Bagian A ke backend Laravel nyata:
-1. **`HandleInertiaRequests` & `EnsureUserHasRole`:** Membagikan `auth.user` (termasuk `total_xp` dari `XpTransaction`) dan `flash` ke React, serta menegakkan otorisasi peran + cek `is_active` di server (`role:admin`, `role:learner`).
-2. **Auth FormRequests & Controllers:** `WelcomeController`, `RegisterRequest` + `RegisterController` (memaksa `UserRole::Learner`, mengabaikan input `role` palsu, dan otomatis membuka Bagian 1 di `unit_unlocks`), serta `LoginRequest` + `LoginController` + `LogoutController`.
-3. **`[UBAH → INTEGRASI BACKEND] routes/web.php`:** Mengganti tiga rute `[SEMENTARA / MOCK]` dengan rute Welcome/Auth nyata serta 3 rute placeholder terproteksi RBAC (`learner.home`, `admin.dashboard`, `preview.path`) yang akan diganti Controller masing-masing pada modul-modul berikutnya.
-
-#### Berkas yang Dibuat atau Diubah
-
-- `app/Http/Middleware/HandleInertiaRequests.php` `[BARU]`
-- `app/Http/Middleware/EnsureUserHasRole.php` `[BARU]`
-- `bootstrap/app.php` `[UBAH]`
-- `app/Http/Controllers/WelcomeController.php` `[BARU]`
-- `app/Http/Requests/Auth/RegisterRequest.php` `[BARU]`
-- `app/Http/Controllers/Auth/RegisterController.php` `[BARU]`
-- `app/Http/Requests/Auth/LoginRequest.php` `[BARU]`
-- `app/Http/Controllers/Auth/LoginController.php` `[BARU]`
-- `app/Http/Controllers/Auth/LogoutController.php` `[BARU]`
-- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
-
-#### Langkah dan Kode Lengkap
-
-##### 1. `app/Http/Middleware/HandleInertiaRequests.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Middleware;
-
-use App\Models\XpTransaction;
-use Illuminate\Http\Request;
-use Inertia\Middleware;
-
-class HandleInertiaRequests extends Middleware
-{
-    protected $rootView = 'app';
-
-    public function version(Request $request): ?string
-    {
-        return parent::version($request);
-    }
-
-    public function share(Request $request): array
-    {
-        $user = $request->user()?->loadMissing('profile');
-        $profile = $user?->profile;
-
-        return [
-            ...parent::share($request),
-            'auth' => [
-                'user' => $user && $profile ? [
-                    'id' => $user->id,
-                    'username' => $user->username,
-                    'email' => $user->email,
-                    'full_name' => $profile->full_name,
-                    'role' => $profile->role->value,
-                    'is_active' => $profile->is_active,
-                    'total_xp' => (int) XpTransaction::where('user_id', $profile->id)->sum('xp_amount'),
-                ] : null,
-            ],
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
-                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
-                'lesson_result' => fn () => $request->session()->get('lesson_result'),
-                'quiz_result' => fn () => $request->session()->get('quiz_result'),
-                'preview_result' => fn () => $request->session()->get('preview_result'),
-            ],
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php`**
-- **Fungsi & Tujuan:** Menyuntikkan *shared props* global (`auth.user` beserta `total_xp` serta seluruh kanal `flash`) ke setiap halaman Inertia.
-- **Penjelasan Kode:**
-  - Karena tabel `xp_transactions` dan model `XpTransaction` sudah tersedia sejak Task 1.3–1.4, `total_xp` langsung dihitung aman dari sekarang (bernilai `0` bagi akun baru).
-  - Kanal `flash` (`lesson_feedback`, `lesson_result`, `quiz_result`, `preview_result`) siap dipakai controller pada Increment 1C hingga 3B tanpa perlu mengubah middleware ini lagi.
-- **Breakdown Query & Skema/Transaksi:**
-  - Proyeksi kolom eksplisit pada `'user'` menjamin kolom sensitif (`password`, `remember_token`) tidak pernah terserialisasi ke JSON `data-page` di browser.
-
-##### 2. `app/Http/Middleware/EnsureUserHasRole.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Middleware;
-
-use Closure;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpFoundation\Response;
-
-class EnsureUserHasRole
-{
-    public function handle(Request $request, Closure $next, string ...$roles): Response
-    {
-        $user = $request->user();
-        if (! $user) {
-            return redirect()->route('login');
-        }
-
-        $profile = $user->profile;
-        if (! $profile || ! $profile->is_active) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            abort(403, 'Akun Anda tidak aktif.');
-        }
-
-        if (! in_array($profile->role->value, $roles, true)) {
-            abort(403, 'Anda tidak memiliki izin mengakses halaman ini.');
-        }
-
-        return $next($request);
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Middleware/EnsureUserHasRole.php`**
-- **Fungsi & Tujuan:** Menegakkan RBAC dan pemeriksaan status aktif akun di sisi server (Aturan Domain 7).
-- **Penjelasan Kode:**
-  - Akun nonaktif (`! $profile->is_active`) dilogout paksa, sesinya diinvalidasi, token CSRF diregenerasi, lalu ditolak dengan HTTP `403`.
-  - Akses lintas peran (`admin` vs `learner`) ditolak dengan `abort(403, ...)` memakai perbandingan ketat (`strict: true`).
-
-##### 3. `bootstrap/app.php` `[UBAH]`
-
-```php
-<?php
-
-use App\Http\Middleware\EnsureUserHasRole;
-use App\Http\Middleware\HandleInertiaRequests;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Request;
-
-return Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(
-        web: __DIR__.'/../routes/web.php',
-        commands: __DIR__.'/../routes/console.php',
-        health: '/up',
-    )
-    ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
-            HandleInertiaRequests::class,
-        ]);
-
-        $middleware->alias([
-            'role' => EnsureUserHasRole::class,
-        ]);
-    })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
-    })->create();
-```
-
-**Penjelasan Kode — `bootstrap/app.php`**
-- **Fungsi & Tujuan:** Mendaftarkan `HandleInertiaRequests` ke grup middleware `web` dan alias `'role'` ke `EnsureUserHasRole`.
-- **Penjelasan Kode:** `$middleware->alias(['role' => EnsureUserHasRole::class])` memungkinkan penulisan `role:learner` dan `role:admin` di `routes/web.php`.
-
-##### 4. `app/Http/Controllers/WelcomeController.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Controllers;
-
-use Inertia\Inertia;
-use Inertia\Response;
-
-class WelcomeController extends Controller
-{
-    public function index(): Response
-    {
-        return Inertia::render('Welcome');
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/WelcomeController.php`**
-- **Fungsi & Tujuan:** *Thin controller* untuk halaman landing publik `/`.
-- **Penjelasan Kode:** Merender komponen `Welcome`; data sesi `auth.user` disuplai otomatis oleh `HandleInertiaRequests`.
-
-##### 5. `app/Http/Requests/Auth/RegisterRequest.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Requests\Auth;
-
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
-
-class RegisterRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    public function rules(): array
-    {
-        return [
-            'full_name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Requests/Auth/RegisterRequest.php`**
-- **Fungsi & Tujuan:** Memvalidasi input pendaftaran Pelajar pada batas kepercayaan sebelum menyentuh controller.
-- **Penjelasan Kode:** Field `role` tidak masuk ke `rules()` sehingga manipulasi input peran dari browser diabaikan sepenuhnya.
-
-##### 6. `app/Http/Controllers/Auth/RegisterController.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Controllers\Auth;
-
-use App\Enums\UserRole;
-use App\Http\Controllers\Controller;
-use App\Http\Requests\Auth\RegisterRequest;
-use App\Models\Profile;
-use App\Models\Unit;
-use App\Models\UnitUnlock;
-use App\Models\User;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Inertia\Inertia;
-use Inertia\Response;
-
-class RegisterController extends Controller
-{
-    public function create(): Response
-    {
-        return Inertia::render('Auth/Register');
-    }
-
-    public function store(RegisterRequest $request): RedirectResponse
-    {
-        $user = DB::transaction(function () use ($request) {
-            $user = User::create([
-                'email' => $request->string('email')->lower()->toString(),
-                'password' => Hash::make($request->string('password')->toString()),
-            ]);
-
-            $profile = Profile::create([
-                'id' => $user->id,
-                'full_name' => $request->string('full_name')->trim()->toString(),
-                'role' => UserRole::Learner,
-                'is_active' => true,
-            ]);
-
-            $unitOne = Unit::where('order_number', 1)->first();
-            if ($unitOne) {
-                UnitUnlock::firstOrCreate(
-                    [
-                        'user_id' => $profile->id,
-                        'unit_id' => $unitOne->id,
-                    ],
-                    ['unlocked_at' => now()]
-                );
-            }
-
-            return $user;
-        });
-
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect()->route('learner.home');
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Auth/RegisterController.php`**
-- **Fungsi & Tujuan:** Membuat akun `learner` baru, profilnya, sekaligus membuka Bagian 1 (`order_number = 1`) di `unit_unlocks` dalam satu transaksi atomik (Aturan Domain 8).
-- **Penjelasan Kode:**
-  - `'role' => UserRole::Learner` ditetapkan mutlak di server meskipun pengirim menyisipkan `'role' => 'admin'`.
-  - `Auth::login($user)` dan `$request->session()->regenerate()` mengamankan sesi baru sebelum mengalihkan ke `learner.home`.
-- **Breakdown Query & Skema/Transaksi:**
-  - **`DB::transaction(...)`:** Mengikat pembuatan `users`, `profiles`, dan `unit_unlocks` (untuk Bagian 1) sebagai satu kesatuan atomik sehingga tidak ada Pelajar baru yang gagal membuka Bagian 1.
-
-##### 7. `app/Http/Requests/Auth/LoginRequest.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Requests\Auth;
-
-use Illuminate\Foundation\Http\FormRequest;
-
-class LoginRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    public function rules(): array
-    {
-        return [
-            'login' => ['required', 'string', 'max:255'],
-            'password' => ['required', 'string'],
-            'remember' => ['boolean'],
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Requests/Auth/LoginRequest.php`**
-- **Fungsi & Tujuan:** Memvalidasi input login multi-identitas (`email` atau `username`).
-- **Penjelasan Kode:** Field `login` memakai aturan `string` agar username `admin` lolos validasi.
-
-##### 8. `app/Http/Controllers/Auth/LoginController.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Controllers\Auth;
-
-use App\Enums\UserRole;
-use App\Http\Controllers\Controller;
-use App\Http\Requests\Auth\LoginRequest;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
-use Inertia\Response;
-
-class LoginController extends Controller
-{
-    public function create(): Response
-    {
-        return Inertia::render('Auth/Login');
-    }
-
-    public function store(LoginRequest $request): RedirectResponse
-    {
-        $loginInput = Str::lower(trim($request->string('login')->toString()));
-        $throttleKey = Str::transliterate($loginInput.'|'.$request->ip());
-
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-            throw ValidationException::withMessages([
-                'login' => "Terlalu banyak percobaan masuk. Coba lagi dalam {$seconds} detik.",
-            ]);
-        }
-
-        $field = str_contains($loginInput, '@') ? 'email' : 'username';
-        $credentials = [
-            $field => $loginInput,
-            'password' => $request->string('password')->toString(),
-        ];
-
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            RateLimiter::hit($throttleKey, 60);
-
-            throw ValidationException::withMessages([
-                'login' => 'Email/username atau password tidak sesuai.',
-            ]);
-        }
-
-        $user = Auth::user()->load('profile');
-        $profile = $user->profile;
-
-        if (! $profile || ! $profile->is_active) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            throw ValidationException::withMessages([
-                'login' => 'Email/username atau password tidak sesuai, atau akun sedang dinonaktifkan.',
-            ]);
-        }
-
-        RateLimiter::clear($throttleKey);
-        $request->session()->regenerate();
-
-        return match ($profile->role) {
-            UserRole::Admin => redirect()->route('admin.dashboard'),
-            UserRole::Learner => redirect()->route('learner.home'),
-        };
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Auth/LoginController.php`**
-- **Fungsi & Tujuan:** Menangani login `username`/`email` dengan *rate limiting* (maks. 5 kali / 60 detik), pemeriksaan `is_active`, regenerasi sesi, dan pengalihan per peran.
-- **Penjelasan Kode:** `str_contains($loginInput, '@') ? 'email' : 'username'` mendeteksi jenis kredensial secara otomatis, sedangkan `match ($profile->role)` mengarahkan ke `admin.dashboard` atau `learner.home`.
-
-##### 9. `app/Http/Controllers/Auth/LogoutController.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Http\Controllers\Auth;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-
-class LogoutController extends Controller
-{
-    public function destroy(Request $request): RedirectResponse
-    {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect()->route('welcome');
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Auth/LogoutController.php`**
-- **Fungsi & Tujuan:** Mengakhiri sesi pengguna secara bersih.
-- **Penjelasan Kode:** Menginvalidasi sesi dan meregenerasi token CSRF sebelum redirect ke `welcome`.
-
-##### 10. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
-
-Ganti seluruh isi `routes/web.php` (yang sebelumnya berisi rute `[SEMENTARA / MOCK]` pada Bagian A) dengan rute Auth nyata dan 3 rute placeholder berproteksi RBAC berikut:
-
-```php
-<?php
-
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\WelcomeController;
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
-
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
-    Route::get('/register', [RegisterController::class, 'create'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
-});
-
-Route::post('/logout', [LogoutController::class, 'destroy'])
-    ->middleware('auth')
-    ->name('logout');
-
-// Placeholder sementara (diganti Controller asli pada Modul 02, 07, dan 08)
-Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
-    Route::get('/', fn () => response('Learner Home Placeholder'))->name('home');
-});
-
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', fn () => response('Admin Dashboard Placeholder'))->name('dashboard');
-});
-
-Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
-    Route::get('/', fn () => response('Preview Path Placeholder'))->name('path');
-});
-```
-
-**Penjelasan Kode — `routes/web.php` (`[UBAH → INTEGRASI BACKEND]`)**
-- **Fungsi & Tujuan:** Menggantikan rute `[SEMENTARA / MOCK]` dengan rute Auth nyata (`WelcomeController`, `LoginController`, `RegisterController`, `LogoutController`) serta 3 rute placeholder berproteksi `['auth', 'role:...']`.
-- **Penjelasan Kode:**
-  - Middleware `guest` mencegah pengguna yang sudah login membuka `/login` atau `/register` lagi.
-  - Tiga placeholder (`learner.home`, `admin.dashboard`, `preview.path`) sudah menegakkan middleware RBAC server yang sesungguhnya, sehingga pengalihan pasca-login/register dan penolakan HTTP `403` langsung aktif sejak Increment 1A.
 
 ---
 

@@ -4,7 +4,7 @@
 
 Modul ini adalah **penutup Increment 2**: kita mengaktifkan seluruh sistem **Gamifikasi** (`+10 XP` pelajaran reguler, `+5 XP` pelajaran remedial, `+25 XP` kuis bagian, 5 tingkatan level Bahasa Pasan, dan 5 lencana pencapaian), halaman **Profil Belajar** (`/learner/profil`) yang menyatukan **Papan Skor Top 5** beserta peringkat pengguna di luar 5 besar, serta menyambungkan `GamificationService` ke `LearningService`, `QuizService`, dan `LearningPathController`.
 
-Sesuai pendekatan **Frontend-First (Opsi 2)**, kita membaginya menjadi tiga bagian berurutan:
+Sesuai pendekatan **Top-Down per Fitur (Frontend-First, Opsi 3)**, kita membaginya menjadi tiga bagian berurutan:
 1. **Bagian A (Frontend First):** Membangun `resources/js/Pages/Learner/Profile.jsx` `[BARU]` dan menghubungkannya ke *mock route* `GET /learner/profil` di `routes/web.php` untuk inspeksi visual kartu Tingkat & XP, 5 Lencana, Riwayat Kuis/XP, serta Papan Skor Top 5 di browser (*Checkpoint Visual Browser*). *(Navigasi `Profil` dan *pill* `{user?.total_xp ?? 0} XP` di `AppLayout.jsx` serta kartu Tingkat & XP di `LearningPath.jsx` sudah disiapkan sejak Modul 02.)*
 2. **Bagian B (Backend Nyata & Integrasi):** Memanfaatkan tabel `xp_transactions`, `badges`, `user_badges`, Enum `XpActivityType`, Model (`XpTransaction`, `Badge`, `UserBadge`), dan `BadgeSeeder` yang sudah tersedia sejak Modul 01; membangun `GamificationService` (`+10`/`+5`/`+25` XP anti-duplikasi via unique constraint `(user_id, activity_type, reference_id)`, 5 Tier Level, dan 5 Badge idempoten), menyambungkannya ke `LearningService` (v3) dan `QuizService` (v3), membuat `Learner\ProfileController`, memperbarui `LearningPathController` (mengganti stub level Tier 1 dengan `GamificationService`), memastikan `total_xp` pada `HandleInertiaRequests`, dan mengganti *mock route* di `routes/web.php` (`/profil` serta pengalihan `/papan-skor` $\rightarrow$ `/learner/profil`).
 3. **Bagian C (Verifikasi Akhir):** Menulis `GamificationServiceTest` dan `GamificationAndLearnerPagesTest`, melengkapi asersi XP pada `QuizAndRemedialTest` dan `LessonLearningAndSecurityTest`, lalu menguji perolehan XP dan Papan Skor Top 5 di browser.
@@ -28,6 +28,8 @@ git checkout -b inc-2c-gamifikasi-profil
 
 ## Bagian A (Frontend First): Halaman Profil Belajar & Mock Route Sementara
 
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
+
 ### Tujuan dan Konsep
 
 Pada Bagian A ini kita membangun antarmuka halaman **Profil Belajar** dan mengujinya langsung melalui tautan **Profil** di `AppLayout` (yang sudah terpasang sejak Modul 02):
@@ -41,7 +43,83 @@ Pada Bagian A ini kita membangun antarmuka halaman **Profil Belajar** dan menguj
 
 ### Langkah dan Kode Lengkap (Bagian A)
 
-#### Task 6.1: Halaman Profil Belajar & Papan Skor Top 5 (`Profile.jsx`) `[BARU]`
+#### Task 6.1: Route Mock Sementara di `routes/web.php` `[SEMENTARA / MOCK]`
+
+Tambahkan impor sementara `Inertia\Inertia` di bagian atas `routes/web.php` dan route simulasi `GET /learner/profil` di dalam grup `learner`:
+
+```php
+// + TAMBAHKAN sementara import Inertia di atas routes/web.php untuk mock Bagian A
+use Inertia\Inertia;
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
+- **Fungsi & Tujuan:** Menyediakan `Inertia::render(...)` untuk route mock `/learner/profil` selama Bagian A.
+- **Penjelasan Kode:** Akan dihapus kembali pada Task 6.4 saat diganti dengan `ProfileController`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query database pada blok impor.
+
+```php
+    // [SEMENTARA / MOCK] Simulasi halaman Profile & Papan Skor Top 5 (ganti di Bagian B)
+    Route::get('/profil', function () {
+        $user = request()->user();
+
+        return Inertia::render('Learner/Profile', [
+            'profile' => [
+                'id' => $user->id,
+                'full_name' => $user->profile?->full_name ?? 'Pelajar Simulasi',
+                'email' => $user->email,
+                'role' => 'learner',
+            ],
+            'level_info' => [
+                'level' => 2,
+                'title' => 'Penjelajah Kata',
+                'total_xp' => 75,
+                'current_min_xp' => 50,
+                'next_level_xp' => 125,
+                'progress_percent' => 33,
+            ],
+            'badges' => [
+                ['id' => 'b1', 'code' => 'first_lesson', 'name' => 'Langkah Pertama', 'description' => 'Menyelesaikan lesson Bahasa Pasan pertama dengan nilai lulus.', 'icon' => 'sparkles', 'earned' => true, 'awarded_at' => '2026-01-10 09:00:00'],
+                ['id' => 'b2', 'code' => 'first_unit', 'name' => 'Penakluk Bagian Pertama', 'description' => 'Lulus Kuis Bagian 1 dengan skor minimal 75.', 'icon' => 'trophy', 'earned' => true, 'awarded_at' => '2026-01-10 10:15:00'],
+                ['id' => 'b3', 'code' => 'comeback_learner', 'name' => 'Pantang Menyerah', 'description' => 'Menyelesaikan lesson remedial pertama setelah evaluasi kuis.', 'icon' => 'flame', 'earned' => false, 'awarded_at' => null],
+                ['id' => 'b4', 'code' => 'xp_collector_100', 'name' => 'Pengumpul 100 XP', 'description' => 'Mengumpulkan minimal 100 XP dari seluruh aktivitas belajar.', 'icon' => 'award', 'earned' => false, 'awarded_at' => null],
+                ['id' => 'b5', 'code' => 'curriculum_master', 'name' => 'Penjelajah Bahasa Pasan', 'description' => 'Menyelesaikan seluruh 5 Kuis Bagian pada kurikulum Pasanku.', 'icon' => 'crown', 'earned' => false, 'awarded_at' => null],
+            ],
+            'quiz_history' => [
+                ['id' => 'qh1', 'quiz_title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya', 'unit_order' => 1, 'attempt_number' => 2, 'score' => 90, 'status' => 'passed', 'completed_at' => '2026-01-10 10:15:00'],
+                ['id' => 'qh2', 'quiz_title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya', 'unit_order' => 1, 'attempt_number' => 1, 'score' => 60, 'status' => 'failed', 'completed_at' => '2026-01-10 09:40:00'],
+            ],
+            'xp_history' => [
+                ['id' => 'xp1', 'activity_type' => 'quiz', 'xp_amount' => 25, 'created_at' => '2026-01-10 10:15:00'],
+                ['id' => 'xp2', 'activity_type' => 'lesson', 'xp_amount' => 10, 'created_at' => '2026-01-10 09:00:00'],
+            ],
+            'leaderboard' => [
+                ['rank' => 1, 'user_id' => 'u1', 'full_name' => 'Rina Mangindaan', 'total_xp' => 260, 'level' => 4, 'level_title' => 'Penutur Muda', 'is_current_user' => false],
+                ['rank' => 2, 'user_id' => 'u2', 'full_name' => 'Joni Kawengian', 'total_xp' => 195, 'level' => 3, 'level_title' => 'Perangkai Kalimat', 'is_current_user' => false],
+                ['rank' => 3, 'user_id' => 'u3', 'full_name' => 'Wulan Ratulangi', 'total_xp' => 150, 'level' => 3, 'level_title' => 'Perangkai Kalimat', 'is_current_user' => false],
+                ['rank' => 4, 'user_id' => 'u4', 'full_name' => 'Alek Sondakh', 'total_xp' => 115, 'level' => 2, 'level_title' => 'Penjelajah Kata', 'is_current_user' => false],
+                ['rank' => 5, 'user_id' => 'u5', 'full_name' => 'Mari Tombokan', 'total_xp' => 95, 'level' => 2, 'level_title' => 'Penjelajah Kata', 'is_current_user' => false],
+            ],
+            'current_user_rank' => [
+                'rank' => 7,
+                'user_id' => $user->id,
+                'full_name' => $user->profile?->full_name ?? 'Pelajar Simulasi',
+                'total_xp' => 75,
+                'level' => 2,
+                'level_title' => 'Penjelajah Kata',
+                'is_current_user' => true,
+            ],
+        ]);
+    })->name('profile');
+```
+
+**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` `/learner/profil`)**
+- **Fungsi & Tujuan:** Menyajikan data *dummy* lengkap untuk halaman `Profile.jsx` agar kartu Tingkat & XP, 5 Lencana, Riwayat Kuis/XP, serta Papan Skor Top 5 dan peringkat luar 5 besar (`#7`) dapat langsung diverifikasi di browser.
+- **Penjelasan Kode:** Mengembalikan 5 lencana (2 diraih, 3 terkunci), riwayat kuis lulus/gagal, riwayat XP, dan 5 peringkat teratas ditambah `current_user_rank` bernilai `rank: 7`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query ke tabel `xp_transactions` maupun `badges` pada simulasi sementara ini.
+
+---
+
+#### Task 6.2: Halaman Profil Belajar & Papan Skor Top 5 (`Profile.jsx`) `[BARU]`
 
 Buat halaman React `resources/js/Pages/Learner/Profile.jsx` `[BARU]` dengan isi lengkap berikut:
 
@@ -275,79 +353,7 @@ export default function Profile({
   - Seluruh *pill* XP memakai token `bg-accent text-ink` agar kontras teks di atas aksen emas tetap terjaga.
 - **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni; seluruh data berasal dari props Inertia dan tombol Keluar memanggil `POST /logout`.
 
-#### Task 6.2: Route Mock Sementara di `routes/web.php` `[SEMENTARA / MOCK]`
-
-Tambahkan impor sementara `Inertia\Inertia` di bagian atas `routes/web.php` dan route simulasi `GET /learner/profil` di dalam grup `learner`:
-
-```php
-// + TAMBAHKAN sementara import Inertia di atas routes/web.php untuk mock Bagian A
-use Inertia\Inertia;
-```
-
-**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
-- **Fungsi & Tujuan:** Menyediakan `Inertia::render(...)` untuk route mock `/learner/profil` selama Bagian A.
-- **Penjelasan Kode:** Akan dihapus kembali pada Task 6.6 saat diganti dengan `ProfileController`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query database pada blok impor.
-
-```php
-    // [SEMENTARA / MOCK] Simulasi halaman Profile & Papan Skor Top 5 (ganti di Bagian B)
-    Route::get('/profil', function () {
-        $user = request()->user();
-
-        return Inertia::render('Learner/Profile', [
-            'profile' => [
-                'id' => $user->id,
-                'full_name' => $user->profile?->full_name ?? 'Pelajar Simulasi',
-                'email' => $user->email,
-                'role' => 'learner',
-            ],
-            'level_info' => [
-                'level' => 2,
-                'title' => 'Penjelajah Kata',
-                'total_xp' => 75,
-                'current_min_xp' => 50,
-                'next_level_xp' => 125,
-                'progress_percent' => 33,
-            ],
-            'badges' => [
-                ['id' => 'b1', 'code' => 'first_lesson', 'name' => 'Langkah Pertama', 'description' => 'Menyelesaikan lesson Bahasa Pasan pertama dengan nilai lulus.', 'icon' => 'sparkles', 'earned' => true, 'awarded_at' => '2026-01-10 09:00:00'],
-                ['id' => 'b2', 'code' => 'first_unit', 'name' => 'Penakluk Bagian Pertama', 'description' => 'Lulus Kuis Bagian 1 dengan skor minimal 75.', 'icon' => 'trophy', 'earned' => true, 'awarded_at' => '2026-01-10 10:15:00'],
-                ['id' => 'b3', 'code' => 'comeback_learner', 'name' => 'Pantang Menyerah', 'description' => 'Menyelesaikan lesson remedial pertama setelah evaluasi kuis.', 'icon' => 'flame', 'earned' => false, 'awarded_at' => null],
-                ['id' => 'b4', 'code' => 'xp_collector_100', 'name' => 'Pengumpul 100 XP', 'description' => 'Mengumpulkan minimal 100 XP dari seluruh aktivitas belajar.', 'icon' => 'award', 'earned' => false, 'awarded_at' => null],
-                ['id' => 'b5', 'code' => 'curriculum_master', 'name' => 'Penjelajah Bahasa Pasan', 'description' => 'Menyelesaikan seluruh 5 Kuis Bagian pada kurikulum Pasanku.', 'icon' => 'crown', 'earned' => false, 'awarded_at' => null],
-            ],
-            'quiz_history' => [
-                ['id' => 'qh1', 'quiz_title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya', 'unit_order' => 1, 'attempt_number' => 2, 'score' => 90, 'status' => 'passed', 'completed_at' => '2026-01-10 10:15:00'],
-                ['id' => 'qh2', 'quiz_title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya', 'unit_order' => 1, 'attempt_number' => 1, 'score' => 60, 'status' => 'failed', 'completed_at' => '2026-01-10 09:40:00'],
-            ],
-            'xp_history' => [
-                ['id' => 'xp1', 'activity_type' => 'quiz', 'xp_amount' => 25, 'created_at' => '2026-01-10 10:15:00'],
-                ['id' => 'xp2', 'activity_type' => 'lesson', 'xp_amount' => 10, 'created_at' => '2026-01-10 09:00:00'],
-            ],
-            'leaderboard' => [
-                ['rank' => 1, 'user_id' => 'u1', 'full_name' => 'Rina Mangindaan', 'total_xp' => 260, 'level' => 4, 'level_title' => 'Penutur Muda', 'is_current_user' => false],
-                ['rank' => 2, 'user_id' => 'u2', 'full_name' => 'Joni Kawengian', 'total_xp' => 195, 'level' => 3, 'level_title' => 'Perangkai Kalimat', 'is_current_user' => false],
-                ['rank' => 3, 'user_id' => 'u3', 'full_name' => 'Wulan Ratulangi', 'total_xp' => 150, 'level' => 3, 'level_title' => 'Perangkai Kalimat', 'is_current_user' => false],
-                ['rank' => 4, 'user_id' => 'u4', 'full_name' => 'Alek Sondakh', 'total_xp' => 115, 'level' => 2, 'level_title' => 'Penjelajah Kata', 'is_current_user' => false],
-                ['rank' => 5, 'user_id' => 'u5', 'full_name' => 'Mari Tombokan', 'total_xp' => 95, 'level' => 2, 'level_title' => 'Penjelajah Kata', 'is_current_user' => false],
-            ],
-            'current_user_rank' => [
-                'rank' => 7,
-                'user_id' => $user->id,
-                'full_name' => $user->profile?->full_name ?? 'Pelajar Simulasi',
-                'total_xp' => 75,
-                'level' => 2,
-                'level_title' => 'Penjelajah Kata',
-                'is_current_user' => true,
-            ],
-        ]);
-    })->name('profile');
-```
-
-**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` `/learner/profil`)**
-- **Fungsi & Tujuan:** Menyajikan data *dummy* lengkap untuk halaman `Profile.jsx` agar kartu Tingkat & XP, 5 Lencana, Riwayat Kuis/XP, serta Papan Skor Top 5 dan peringkat luar 5 besar (`#7`) dapat langsung diverifikasi di browser.
-- **Penjelasan Kode:** Mengembalikan 5 lencana (2 diraih, 3 terkunci), riwayat kuis lulus/gagal, riwayat XP, dan 5 peringkat teratas ditambah `current_user_rank` bernilai `rank: 7`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query ke tabel `xp_transactions` maupun `badges` pada simulasi sementara ini.
+---
 
 #### Task 6.3: Checkpoint Visual Browser (Bagian A)
 
@@ -372,6 +378,8 @@ php artisan serve
 ---
 
 ## Bagian B (Backend Nyata & Integrasi): `GamificationService`, Integrasi XP & `ProfileController`
+
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
 
 ### Tujuan dan Konsep
 
@@ -401,7 +409,246 @@ Pada Bagian B ini kita membangun logika gamifikasi di server dan menyambungkanny
 
 ### Langkah dan Kode Lengkap (Bagian B)
 
-#### Task 6.4: Membangun `GamificationService` `[BARU]` & Integrasi ke `LearningService` dan `QuizService` `[UBAH]`
+#### Task 6.4: `ProfileController` `[BARU]`, `LearningPathController` & `HandleInertiaRequests` `[UBAH]`, & Integrasi Rute `[UBAH → INTEGRASI BACKEND]`
+
+1. Buat controller `app/Http/Controllers/Learner/ProfileController.php` `[BARU]` secara utuh:
+
+```php
+<?php
+
+namespace App\Http\Controllers\Learner;
+
+use App\Enums\AttemptStatus;
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\Badge;
+use App\Models\Profile;
+use App\Models\QuizAttempt;
+use App\Models\UserBadge;
+use App\Models\XpTransaction;
+use App\Services\GamificationService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ProfileController extends Controller
+{
+    public function __construct(private GamificationService $gamificationService)
+    {
+    }
+
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $profile = $user->profile;
+        $totalXp = $this->gamificationService->totalXp($profile);
+        $levelInfo = $this->gamificationService->calculateLevelInfo($totalXp);
+
+        $awardedBadges = UserBadge::where('user_id', $profile->id)
+            ->get()
+            ->keyBy('badge_id');
+
+        $badges = Badge::all()->map(function (Badge $badge) use ($awardedBadges) {
+            $userBadge = $awardedBadges->get($badge->id);
+
+            return [
+                'id' => $badge->id,
+                'code' => $badge->code,
+                'name' => $badge->name,
+                'description' => $badge->description,
+                'icon' => $badge->icon,
+                'earned' => $userBadge !== null,
+                'awarded_at' => $userBadge?->awarded_at?->toDateTimeString(),
+            ];
+        })->values();
+
+        $quizHistory = QuizAttempt::with('quiz.unit:id,title,order_number')
+            ->where('user_id', $profile->id)
+            ->where('status', '!=', AttemptStatus::InProgress)
+            ->orderByDesc('completed_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (QuizAttempt $attempt) => [
+                'id' => $attempt->id,
+                'quiz_title' => $attempt->quiz?->title,
+                'unit_order' => $attempt->quiz?->unit?->order_number,
+                'attempt_number' => $attempt->attempt_number,
+                'score' => $attempt->score,
+                'status' => $attempt->status->value,
+                'completed_at' => $attempt->completed_at?->toDateTimeString(),
+            ])->values();
+
+        $xpHistory = XpTransaction::where('user_id', $profile->id)
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get()
+            ->map(fn (XpTransaction $tx) => [
+                'id' => $tx->id,
+                'activity_type' => $tx->activity_type->value,
+                'xp_amount' => $tx->xp_amount,
+                'created_at' => $tx->created_at?->toDateTimeString(),
+            ])->values();
+
+        $rankings = Profile::withSum('xpTransactions as total_xp', 'xp_amount')
+            ->where('role', UserRole::Learner)
+            ->where('is_active', true)
+            ->get()
+            ->sort(function (Profile $a, Profile $b) {
+                $xpA = (int) ($a->total_xp ?? 0);
+                $xpB = (int) ($b->total_xp ?? 0);
+                if ($xpA !== $xpB) {
+                    return $xpB <=> $xpA;
+                }
+
+                return strcmp($a->full_name, $b->full_name);
+            })
+            ->values()
+            ->map(function (Profile $learnerProfile, int $index) use ($profile) {
+                $learnerXp = (int) ($learnerProfile->total_xp ?? 0);
+                $learnerLevel = $this->gamificationService->calculateLevelInfo($learnerXp);
+
+                return [
+                    'rank' => $index + 1,
+                    'user_id' => $learnerProfile->id,
+                    'full_name' => $learnerProfile->full_name,
+                    'total_xp' => $learnerXp,
+                    'level' => $learnerLevel['level'],
+                    'level_title' => $learnerLevel['title'],
+                    'is_current_user' => $learnerProfile->id === $profile->id,
+                ];
+            })
+            ->values();
+
+        return Inertia::render('Learner/Profile', [
+            'profile' => [
+                'id' => $profile->id,
+                'full_name' => $profile->full_name,
+                'email' => $user->email,
+                'role' => $profile->role->value,
+            ],
+            'level_info' => $levelInfo,
+            'badges' => $badges,
+            'quiz_history' => $quizHistory,
+            'xp_history' => $xpHistory,
+            'leaderboard' => $rankings->take(5)->values(),
+            'current_user_rank' => $rankings->firstWhere('is_current_user', true),
+        ]);
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Controllers/Learner/ProfileController.php`**
+- **Fungsi & Tujuan:** Mengumpulkan data profil, tingkat & total XP, status 5 lencana, riwayat kuis & XP, serta Papan Skor Top 5 + peringkat pengguna aktif untuk halaman `Learner/Profile`.
+- **Penjelasan Kode:**
+  - Menghitung `$totalXp` dan `$levelInfo` melalui `GamificationService`.
+  - Menyusun peringkat seluruh Pelajar aktif (`role = learner`, `is_active = true`) berdasarkan `total_xp` tertinggi lalu abjad `full_name`, membatasi `leaderboard` ke Top 5 (`take(5)`), dan mengirim posisi pengguna aktif di `current_user_rank`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `Profile::withSum('xpTransactions as total_xp', 'xp_amount')->where('role', UserRole::Learner)->where('is_active', true)->get()`: Menghitung total XP tiap Pelajar aktif dalam satu agregasi subquery SQL.
+  - `QuizAttempt::with('quiz.unit:...')->limit(20)` dan `XpTransaction::where(...)->limit(30)`: Membatasi ukuran payload riwayat.
+
+2. Buka `app/Http/Controllers/Learner/LearningPathController.php` `[UBAH]`, ganti impor sementara `XpTransaction` dengan `GamificationService`, suntikkan di constructor, dan ganti perhitungan level Tier 1 statis dari Modul 02 dengan `GamificationService::totalXp()` serta `calculateLevelInfo()`:
+
+```php
+use App\Models\QuizAttempt;
+use App\Models\Unit;
+// - HAPUS use App\Models\XpTransaction; dan + TAMBAHKAN import GamificationService
+use App\Services\AccessControlService;
+use App\Services\GamificationService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class LearningPathController extends Controller
+{
+    public function __construct(
+        private AccessControlService $accessControlService,
+        // + TAMBAHKAN injeksi GamificationService
+        private GamificationService $gamificationService,
+    ) {
+    }
+```
+
+**Penjelasan Kode — `app/Http/Controllers/Learner/LearningPathController.php` (Injeksi `GamificationService`)**
+- **Fungsi & Tujuan:** Menggantikan perhitungan XP & level sementara v1 (Modul 02) dengan layanan terpusat `GamificationService`.
+- **Penjelasan Kode:** Menghapus impor `XpTransaction` yang tidak lagi diperlukan dan menyuntikkan `GamificationService` di constructor.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada constructor.
+
+```php
+        })->values();
+
+        // ~ UBAH pakai GamificationService untuk menghitung total_xp dan 5 tier level dinamis
+        $totalXp = $this->gamificationService->totalXp($profile);
+
+        return Inertia::render('Learner/LearningPath', [
+            'units' => $unitsPayload,
+            'summary' => [
+                'total_xp' => $totalXp,
+                'level' => $this->gamificationService->calculateLevelInfo($totalXp),
+                'completed_lessons' => $completedPublishedLessons,
+                'total_lessons' => $totalPublishedLessons,
+            ],
+        ]);
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Controllers/Learner/LearningPathController.php` (Payload `summary` Level & XP)**
+- **Fungsi & Tujuan:** Mengirimkan `total_xp` dan objek `level` dinamis (5 tingkatan) ke kartu Tingkat & XP pada `LearningPath.jsx`.
+- **Penjelasan Kode:** Memanggil `totalXp($profile)` sekali lalu meneruskannya ke `calculateLevelInfo($totalXp)`.
+- **Breakdown Query & Skema/Transaksi:** `totalXp($profile)` mengeksekusi satu query `SUM(xp_amount)` pada `xp_transactions`.
+
+3. Buka `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`, pastikan properti `'total_xp'` pada shared props `auth.user` selalu menghitung total XP langsung dari `XpTransaction` (sudah disiapkan sejak Modul 01; verifikasi keberadaannya agar *pill* XP di `AppLayout.jsx` otomatis terbarui setiap kali menyelesaikan pelajaran, remedial, maupun kuis):
+
+```php
+                'user' => $user && $profile ? [
+                    'id' => $user->id,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'full_name' => $profile->full_name,
+                    'role' => $profile->role->value,
+                    'is_active' => $profile->is_active,
+                    // ~ PASTIKAN total_xp selalu dikirim pada shared props auth.user
+                    'total_xp' => (int) XpTransaction::where('user_id', $profile->id)->sum('xp_amount'),
+                ] : null,
+```
+
+**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php` (`total_xp`)**
+- **Fungsi & Tujuan:** Memastikan `auth.user.total_xp` selalu mencerminkan total saldo XP terbaru di setiap respons Inertia.
+- **Penjelasan Kode:** Hasil agregasi di-cast ke `(int)` agar bernilai `0` bila belum ada transaksi XP.
+- **Breakdown Query & Skema/Transaksi:** Menjalankan `SUM(xp_amount)` pada `xp_transactions` untuk `user_id = $profile->id`.
+
+4. Buka `routes/web.php` `[UBAH → INTEGRASI BACKEND]`, hapus impor sementara `Inertia\Inertia` dari Bagian A, impor `ProfileController`, lalu ganti route mock `/profil` dengan `ProfileController@index` beserta pengalihan `/papan-skor` $\rightarrow$ `/learner/profil`:
+
+```php
+use App\Http\Controllers\Learner\DictionaryController;
+use App\Http\Controllers\Learner\LearningPathController;
+use App\Http\Controllers\Learner\LessonController;
+// + TAMBAHKAN import ProfileController (dan hapus use Inertia\Inertia sementara dari Bagian A)
+use App\Http\Controllers\Learner\ProfileController;
+use App\Http\Controllers\Learner\QuizController as LearnerQuizController;
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor `ProfileController`)**
+- **Fungsi & Tujuan:** Mengimpor `Learner\ProfileController` ke berkas rute web utama.
+- **Penjelasan Kode:** Ditempatkan alfabetis di kelompok `App\Http\Controllers\Learner\*`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada blok impor.
+
+```php
+    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
+    // ~ UBAH -> INTEGRASI BACKEND: ganti route mock /profil dengan ProfileController & tambahkan redirect /papan-skor
+    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
+    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
+});
+```
+
+**Penjelasan Kode — `routes/web.php` (`[UBAH → INTEGRASI BACKEND]` Rute Profil & Papan Skor)**
+- **Fungsi & Tujuan:** Membuka endpoint nyata `learner.profile` (`/learner/profil`) dan menjaga kompatibilitas URL `/learner/papan-skor` lewat `Route::redirect` ke `/learner/profil`.
+- **Penjelasan Kode:** Seluruh rute tetap berada di dalam grup middleware `['auth', 'role:learner']`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada definisi rute; proteksi akses ditegakkan oleh `EnsureUserHasRole`.
+
+---
+
+#### Task 6.5: Membangun `GamificationService` `[BARU]` & Integrasi ke `LearningService` dan `QuizService` `[UBAH]`
 
 1. Buat berkas `app/Services/GamificationService.php` `[BARU]` secara utuh:
 
@@ -748,247 +995,10 @@ php -l app/Services/LearningService.php
 php -l app/Services/QuizService.php
 ```
 
-**Penjelasan Kode — Checkpoint Verifikasi Task 6.4**
+**Penjelasan Kode — Checkpoint Verifikasi Task 6.5**
 - **Fungsi & Tujuan:** Memastikan `GamificationService`, `LearningService`, dan `QuizService` bebas dari galat sintaks PHP sebelum controller dan rute disambungkan.
 - **Penjelasan Kode:** `php -l` memeriksa parse tree masing-masing file service.
 - **Breakdown Query & Skema/Transaksi:** Tidak ada query dijalankan saat linting.
-
-#### Task 6.5: `ProfileController` `[BARU]`, `LearningPathController` & `HandleInertiaRequests` `[UBAH]`, & Integrasi Rute `[UBAH → INTEGRASI BACKEND]`
-
-1. Buat controller `app/Http/Controllers/Learner/ProfileController.php` `[BARU]` secara utuh:
-
-```php
-<?php
-
-namespace App\Http\Controllers\Learner;
-
-use App\Enums\AttemptStatus;
-use App\Enums\UserRole;
-use App\Http\Controllers\Controller;
-use App\Models\Badge;
-use App\Models\Profile;
-use App\Models\QuizAttempt;
-use App\Models\UserBadge;
-use App\Models\XpTransaction;
-use App\Services\GamificationService;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
-
-class ProfileController extends Controller
-{
-    public function __construct(private GamificationService $gamificationService)
-    {
-    }
-
-    public function index(Request $request): Response
-    {
-        $user = $request->user();
-        $profile = $user->profile;
-        $totalXp = $this->gamificationService->totalXp($profile);
-        $levelInfo = $this->gamificationService->calculateLevelInfo($totalXp);
-
-        $awardedBadges = UserBadge::where('user_id', $profile->id)
-            ->get()
-            ->keyBy('badge_id');
-
-        $badges = Badge::all()->map(function (Badge $badge) use ($awardedBadges) {
-            $userBadge = $awardedBadges->get($badge->id);
-
-            return [
-                'id' => $badge->id,
-                'code' => $badge->code,
-                'name' => $badge->name,
-                'description' => $badge->description,
-                'icon' => $badge->icon,
-                'earned' => $userBadge !== null,
-                'awarded_at' => $userBadge?->awarded_at?->toDateTimeString(),
-            ];
-        })->values();
-
-        $quizHistory = QuizAttempt::with('quiz.unit:id,title,order_number')
-            ->where('user_id', $profile->id)
-            ->where('status', '!=', AttemptStatus::InProgress)
-            ->orderByDesc('completed_at')
-            ->limit(20)
-            ->get()
-            ->map(fn (QuizAttempt $attempt) => [
-                'id' => $attempt->id,
-                'quiz_title' => $attempt->quiz?->title,
-                'unit_order' => $attempt->quiz?->unit?->order_number,
-                'attempt_number' => $attempt->attempt_number,
-                'score' => $attempt->score,
-                'status' => $attempt->status->value,
-                'completed_at' => $attempt->completed_at?->toDateTimeString(),
-            ])->values();
-
-        $xpHistory = XpTransaction::where('user_id', $profile->id)
-            ->orderByDesc('created_at')
-            ->limit(30)
-            ->get()
-            ->map(fn (XpTransaction $tx) => [
-                'id' => $tx->id,
-                'activity_type' => $tx->activity_type->value,
-                'xp_amount' => $tx->xp_amount,
-                'created_at' => $tx->created_at?->toDateTimeString(),
-            ])->values();
-
-        $rankings = Profile::withSum('xpTransactions as total_xp', 'xp_amount')
-            ->where('role', UserRole::Learner)
-            ->where('is_active', true)
-            ->get()
-            ->sort(function (Profile $a, Profile $b) {
-                $xpA = (int) ($a->total_xp ?? 0);
-                $xpB = (int) ($b->total_xp ?? 0);
-                if ($xpA !== $xpB) {
-                    return $xpB <=> $xpA;
-                }
-
-                return strcmp($a->full_name, $b->full_name);
-            })
-            ->values()
-            ->map(function (Profile $learnerProfile, int $index) use ($profile) {
-                $learnerXp = (int) ($learnerProfile->total_xp ?? 0);
-                $learnerLevel = $this->gamificationService->calculateLevelInfo($learnerXp);
-
-                return [
-                    'rank' => $index + 1,
-                    'user_id' => $learnerProfile->id,
-                    'full_name' => $learnerProfile->full_name,
-                    'total_xp' => $learnerXp,
-                    'level' => $learnerLevel['level'],
-                    'level_title' => $learnerLevel['title'],
-                    'is_current_user' => $learnerProfile->id === $profile->id,
-                ];
-            })
-            ->values();
-
-        return Inertia::render('Learner/Profile', [
-            'profile' => [
-                'id' => $profile->id,
-                'full_name' => $profile->full_name,
-                'email' => $user->email,
-                'role' => $profile->role->value,
-            ],
-            'level_info' => $levelInfo,
-            'badges' => $badges,
-            'quiz_history' => $quizHistory,
-            'xp_history' => $xpHistory,
-            'leaderboard' => $rankings->take(5)->values(),
-            'current_user_rank' => $rankings->firstWhere('is_current_user', true),
-        ]);
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Learner/ProfileController.php`**
-- **Fungsi & Tujuan:** Mengumpulkan data profil, tingkat & total XP, status 5 lencana, riwayat kuis & XP, serta Papan Skor Top 5 + peringkat pengguna aktif untuk halaman `Learner/Profile`.
-- **Penjelasan Kode:**
-  - Menghitung `$totalXp` dan `$levelInfo` melalui `GamificationService`.
-  - Menyusun peringkat seluruh Pelajar aktif (`role = learner`, `is_active = true`) berdasarkan `total_xp` tertinggi lalu abjad `full_name`, membatasi `leaderboard` ke Top 5 (`take(5)`), dan mengirim posisi pengguna aktif di `current_user_rank`.
-- **Breakdown Query & Skema/Transaksi:**
-  - `Profile::withSum('xpTransactions as total_xp', 'xp_amount')->where('role', UserRole::Learner)->where('is_active', true)->get()`: Menghitung total XP tiap Pelajar aktif dalam satu agregasi subquery SQL.
-  - `QuizAttempt::with('quiz.unit:...')->limit(20)` dan `XpTransaction::where(...)->limit(30)`: Membatasi ukuran payload riwayat.
-
-2. Buka `app/Http/Controllers/Learner/LearningPathController.php` `[UBAH]`, ganti impor sementara `XpTransaction` dengan `GamificationService`, suntikkan di constructor, dan ganti perhitungan level Tier 1 statis dari Modul 02 dengan `GamificationService::totalXp()` serta `calculateLevelInfo()`:
-
-```php
-use App\Models\QuizAttempt;
-use App\Models\Unit;
-// - HAPUS use App\Models\XpTransaction; dan + TAMBAHKAN import GamificationService
-use App\Services\AccessControlService;
-use App\Services\GamificationService;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
-
-class LearningPathController extends Controller
-{
-    public function __construct(
-        private AccessControlService $accessControlService,
-        // + TAMBAHKAN injeksi GamificationService
-        private GamificationService $gamificationService,
-    ) {
-    }
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Learner/LearningPathController.php` (Injeksi `GamificationService`)**
-- **Fungsi & Tujuan:** Menggantikan perhitungan XP & level sementara v1 (Modul 02) dengan layanan terpusat `GamificationService`.
-- **Penjelasan Kode:** Menghapus impor `XpTransaction` yang tidak lagi diperlukan dan menyuntikkan `GamificationService` di constructor.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada constructor.
-
-```php
-        })->values();
-
-        // ~ UBAH pakai GamificationService untuk menghitung total_xp dan 5 tier level dinamis
-        $totalXp = $this->gamificationService->totalXp($profile);
-
-        return Inertia::render('Learner/LearningPath', [
-            'units' => $unitsPayload,
-            'summary' => [
-                'total_xp' => $totalXp,
-                'level' => $this->gamificationService->calculateLevelInfo($totalXp),
-                'completed_lessons' => $completedPublishedLessons,
-                'total_lessons' => $totalPublishedLessons,
-            ],
-        ]);
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Controllers/Learner/LearningPathController.php` (Payload `summary` Level & XP)**
-- **Fungsi & Tujuan:** Mengirimkan `total_xp` dan objek `level` dinamis (5 tingkatan) ke kartu Tingkat & XP pada `LearningPath.jsx`.
-- **Penjelasan Kode:** Memanggil `totalXp($profile)` sekali lalu meneruskannya ke `calculateLevelInfo($totalXp)`.
-- **Breakdown Query & Skema/Transaksi:** `totalXp($profile)` mengeksekusi satu query `SUM(xp_amount)` pada `xp_transactions`.
-
-3. Buka `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`, pastikan properti `'total_xp'` pada shared props `auth.user` selalu menghitung total XP langsung dari `XpTransaction` (sudah disiapkan sejak Modul 01; verifikasi keberadaannya agar *pill* XP di `AppLayout.jsx` otomatis terbarui setiap kali menyelesaikan pelajaran, remedial, maupun kuis):
-
-```php
-                'user' => $user && $profile ? [
-                    'id' => $user->id,
-                    'username' => $user->username,
-                    'email' => $user->email,
-                    'full_name' => $profile->full_name,
-                    'role' => $profile->role->value,
-                    'is_active' => $profile->is_active,
-                    // ~ PASTIKAN total_xp selalu dikirim pada shared props auth.user
-                    'total_xp' => (int) XpTransaction::where('user_id', $profile->id)->sum('xp_amount'),
-                ] : null,
-```
-
-**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php` (`total_xp`)**
-- **Fungsi & Tujuan:** Memastikan `auth.user.total_xp` selalu mencerminkan total saldo XP terbaru di setiap respons Inertia.
-- **Penjelasan Kode:** Hasil agregasi di-cast ke `(int)` agar bernilai `0` bila belum ada transaksi XP.
-- **Breakdown Query & Skema/Transaksi:** Menjalankan `SUM(xp_amount)` pada `xp_transactions` untuk `user_id = $profile->id`.
-
-4. Buka `routes/web.php` `[UBAH → INTEGRASI BACKEND]`, hapus impor sementara `Inertia\Inertia` dari Bagian A, impor `ProfileController`, lalu ganti route mock `/profil` dengan `ProfileController@index` beserta pengalihan `/papan-skor` $\rightarrow$ `/learner/profil`:
-
-```php
-use App\Http\Controllers\Learner\DictionaryController;
-use App\Http\Controllers\Learner\LearningPathController;
-use App\Http\Controllers\Learner\LessonController;
-// + TAMBAHKAN import ProfileController (dan hapus use Inertia\Inertia sementara dari Bagian A)
-use App\Http\Controllers\Learner\ProfileController;
-use App\Http\Controllers\Learner\QuizController as LearnerQuizController;
-```
-
-**Penjelasan Kode — `routes/web.php` (Impor `ProfileController`)**
-- **Fungsi & Tujuan:** Mengimpor `Learner\ProfileController` ke berkas rute web utama.
-- **Penjelasan Kode:** Ditempatkan alfabetis di kelompok `App\Http\Controllers\Learner\*`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada blok impor.
-
-```php
-    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
-    // ~ UBAH -> INTEGRASI BACKEND: ganti route mock /profil dengan ProfileController & tambahkan redirect /papan-skor
-    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
-    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
-});
-```
-
-**Penjelasan Kode — `routes/web.php` (`[UBAH → INTEGRASI BACKEND]` Rute Profil & Papan Skor)**
-- **Fungsi & Tujuan:** Membuka endpoint nyata `learner.profile` (`/learner/profil`) dan menjaga kompatibilitas URL `/learner/papan-skor` lewat `Route::redirect` ke `/learner/profil`.
-- **Penjelasan Kode:** Seluruh rute tetap berada di dalam grup middleware `['auth', 'role:learner']`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query pada definisi rute; proteksi akses ditegakkan oleh `EnsureUserHasRole`.
 
 ---
 

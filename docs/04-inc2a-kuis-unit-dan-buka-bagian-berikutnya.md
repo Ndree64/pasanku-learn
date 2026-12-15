@@ -4,7 +4,7 @@
 
 Pada modul ini kita memulai **Increment 2** dengan mengaktifkan alur **Kuis Bagian** untuk Pelajar: setelah menyelesaikan seluruh 5 pelajaran pada Bagian 1 (Increment 1C), Pelajar kini dapat mengerjakan **Kuis Bagian** berisi 15–20 soal terstruktur. Jika memperoleh skor minimal **75**, sistem mencatat kelulusan di server dan **otomatis membuka Bagian 2** secara permanen pada tabel `unit_unlocks` (unit yang sudah terbuka tidak pernah terkunci kembali).
 
-Modul ini disusun dengan pendekatan **Frontend-First (Opsi 2)**:
+Modul ini disusun dengan pendekatan **Top-Down per Fitur (Frontend-First, Opsi 3)**:
 1. **Bagian A (Frontend First):** Membangun halaman fokus `QuizPlayer.jsx` dan menyambungkan `QuizNode` pada `LearningPath.jsx`, lalu memasang *mock route* sementara di `routes/web.php` untuk langsung memverifikasi tampilan dan interaksi 4 jenis soal kuis di browser (*Checkpoint Visual Browser*).
 2. **Bagian B (Backend Nyata & Integrasi):** Menggunakan skema, enum, model, dan seeder Kuis Bagian yang sudah tersedia sejak Modul 01, memperluas `AccessControlService`, membangun `QuizService` (v1) dan `Learner\QuizController` (tanpa membocorkan `answerKey`), memperbarui `LearningPathController`, memastikan kanal flash `quiz_result` di `HandleInertiaRequests`, serta mengganti *mock route* dengan rute backend nyata.
 3. **Bagian C (Verifikasi Akhir):** Menulis `QuizAndRemedialTest` (v1) untuk memverifikasi gerbang 5 pelajaran, keamanan props Inertia, dan pembukaan Bagian 2 otomatis, lalu melakukan uji coba *end-to-end* di browser.
@@ -28,6 +28,8 @@ git checkout -b inc-2a-unit-quiz
 
 ## Bagian A (Frontend First): UI Pemutar Kuis, Simpul Jalur & Mock Route
 
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
+
 ### Tujuan dan Konsep
 
 Membangun antarmuka **Kuis Bagian** terlebih dahulu memungkinkan Anda menguji tata letak `FocusLayout`, indikator nomor soal, keempat komponen soal terstruktur (`MultipleChoice`, `WordOrder`, `MatchingPairs`, `FillBlank`), validasi kelengkapan di klien, serta kartu hasil lulus/gagal langsung di browser sebelum menyambungkannya ke controller dan service backend:
@@ -44,7 +46,145 @@ Membangun antarmuka **Kuis Bagian** terlebih dahulu memungkinkan Anda menguji ta
 
 ### Langkah dan Kode Lengkap (Bagian A)
 
-#### Task 4.1: Halaman Pemutar Kuis (`QuizPlayer.jsx`) `[BARU]` & Simpul Kuis (`LearningPath.jsx`) `[UBAH]`
+#### Task 4.1: Route Mock Sementara di `routes/web.php` `[SEMENTARA / MOCK]`
+
+Untuk langsung mencoba `QuizPlayer.jsx` di browser sebelum menyambungkan `QuizService` dan `QuizController`, tambahkan impor sementara `Inertia\Inertia` di bagian atas `routes/web.php` serta rute simulasi di dalam grup `learner`:
+
+```php
+// + TAMBAHKAN sementara import Inertia di atas routes/web.php untuk mock Bagian A
+use Inertia\Inertia;
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
+- **Fungsi & Tujuan:** Memungkinkan closure route sementara memanggil `Inertia::render(...)` secara langsung.
+- **Penjelasan Kode:** Impor ini hanya dipakai selama fase *mock* di Bagian A dan dibersihkan kembali pada Bagian B saat diganti oleh `LearnerQuizController`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query database pada blok impor.
+
+```php
+    // [SEMENTARA / MOCK] Route simulasi UI QuizPlayer (akan diganti LearnerQuizController di Bagian B)
+    Route::get('/quizzes/{unit}', function (string $unit) {
+        return Inertia::render('Learner/QuizPlayer', [
+            'unit' => [
+                'id' => $unit,
+                'title' => 'Identitas, Sapaan & Kata Tanya',
+                'order_number' => 1,
+            ],
+            'quiz' => [
+                'id' => 'mock-quiz-1',
+                'title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya',
+                'description' => 'Simulasi UI 4 jenis soal Kuis Bagian (mock sementara).',
+                'passing_score' => 75,
+            ],
+            'attempt' => [
+                'id' => 'mock-attempt-1',
+                'attempt_number' => 1,
+            ],
+            'questions' => [
+                [
+                    'id' => 'mock-q1',
+                    'question_type' => 'multiple_choice',
+                    'question_text' => "Apa arti kata ganti 'i kau'?",
+                    'question_data' => [
+                        'options' => [
+                            ['id' => 'A', 'label' => 'Aku'],
+                            ['id' => 'B', 'label' => 'Engkau'],
+                            ['id' => 'C', 'label' => 'Ia'],
+                            ['id' => 'D', 'label' => 'Mereka'],
+                        ],
+                    ],
+                    'points' => 25,
+                    'order_number' => 1,
+                ],
+                [
+                    'id' => 'mock-q2',
+                    'question_type' => 'word_order',
+                    'question_text' => "Susun balok kata berikut untuk arti 'saya juga':",
+                    'question_data' => [
+                        'words' => [
+                            ['id' => 'W1', 'text' => 'ren'],
+                            ['id' => 'W2', 'text' => "ya'"],
+                            ['id' => 'W3', 'text' => 'kumu'],
+                        ],
+                    ],
+                    'points' => 25,
+                    'order_number' => 2,
+                ],
+                [
+                    'id' => 'mock-q3',
+                    'question_type' => 'matching',
+                    'question_text' => 'Cocokkan salam dengan artinya:',
+                    'question_data' => [
+                        'left_items' => [
+                            ['id' => 'L1', 'text' => 'Siambae'],
+                            ['id' => 'L2', 'text' => 'Tabea'],
+                        ],
+                        'right_items' => [
+                            ['id' => 'R1', 'text' => 'Selamat siang'],
+                            ['id' => 'R2', 'text' => 'Selamat pagi'],
+                        ],
+                    ],
+                    'points' => 25,
+                    'order_number' => 3,
+                ],
+                [
+                    'id' => 'mock-q4',
+                    'question_type' => 'fill_blank',
+                    'question_text' => "Lengkapi ungkapan 'Terima kasih. Sampai ketemu lagi':",
+                    'question_data' => [
+                        'template' => 'Tirima kase. ___',
+                        'choices' => [
+                            ['id' => 'A', 'label' => 'Men musoma'],
+                            ['id' => 'B', 'label' => 'Siambae'],
+                            ['id' => 'C', 'label' => 'Tabea'],
+                        ],
+                    ],
+                    'points' => 25,
+                    'order_number' => 4,
+                ],
+            ],
+        ]);
+    })->name('quizzes.show');
+
+    Route::post('/quizzes/{unit}/submit', function () {
+        $responses = collect(request()->input('responses', []))->keyBy('question_id');
+        $q1Selected = data_get($responses->get('mock-q1'), 'response_data.selected_option');
+        $passed = $q1Selected === 'B';
+
+        return back()->with('quiz_result', [
+            'score' => $passed ? 85 : 50,
+            'status' => $passed ? 'passed' : 'failed',
+            'xp_awarded' => 0,
+            'new_badges' => [],
+            'unlocked_next_unit' => $passed ? [
+                'id' => 'mock-unit-2',
+                'title' => 'Keluarga, Tempat Tinggal & Arah',
+                'order_number' => 2,
+            ] : null,
+            'remedials' => [],
+            'review_items' => [
+                [
+                    'question_id' => 'mock-q1',
+                    'question_text' => "Apa arti kata ganti 'i kau'?",
+                    'is_correct' => $passed,
+                    'earned_points' => $passed ? 25 : 0,
+                    'max_points' => 25,
+                    'explanation' => "'i kau' berarti Engkau.",
+                ],
+            ],
+        ]);
+    })->name('quizzes.submit');
+```
+
+**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Rute Kuis)**
+- **Fungsi & Tujuan:** Menyediakan data *dummy* terstruktur untuk keempat jenis soal dan simulasi hasil `quiz_result` (lulus vs gagal) agar UI `QuizPlayer.jsx` dapat langsung diuji interaktif di browser sebelum service dan controller backend dihubungkan.
+- **Penjelasan Kode:**
+  - `GET /learner/quizzes/{unit}` menerima parameter string `$unit` (misalnya `mock-unit-1`) tanpa route-model binding `Unit::class` sehingga langsung merender 4 soal contoh tanpa menyentuh tabel `unit_quizzes`.
+  - `POST /learner/quizzes/{unit}/submit` memeriksa jawaban soal pertama (`mock-q1`): jika memilih `'B'`, simulasi mengembalikan status `'passed'` (`85 / 100` + `unlocked_next_unit`); jika memilih opsi lain, simulasi mengembalikan `'failed'` (`50 / 100`).
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau penulisan database; seluruh payload dibentuk di memori PHP sebagai simulasi sementara.
+
+---
+
+#### Task 4.2: Halaman Pemutar Kuis (`QuizPlayer.jsx`) `[BARU]` & Simpul Kuis (`LearningPath.jsx`) `[UBAH]`
 
 1. Buat halaman React `resources/js/Pages/Learner/QuizPlayer.jsx` `[BARU]` dengan isi lengkap berikut:
 
@@ -350,141 +490,7 @@ function QuizNode({ unit }) {
   - Status `completed` memakai `tactile-success` dengan ikon putih, sedangkan status terkunci/belum terbit memakai `tactile-locked` yang non-interaktif.
 - **Breakdown Query & Skema/Transaksi:** Komponen tampilan murni; membaca properti `unit.quiz` dari props Inertia.
 
-#### Task 4.2: Route Mock Sementara di `routes/web.php` `[SEMENTARA / MOCK]`
-
-Untuk langsung mencoba `QuizPlayer.jsx` di browser sebelum menyambungkan `QuizService` dan `QuizController`, tambahkan impor sementara `Inertia\Inertia` di bagian atas `routes/web.php` serta rute simulasi di dalam grup `learner`:
-
-```php
-// + TAMBAHKAN sementara import Inertia di atas routes/web.php untuk mock Bagian A
-use Inertia\Inertia;
-```
-
-**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
-- **Fungsi & Tujuan:** Memungkinkan closure route sementara memanggil `Inertia::render(...)` secara langsung.
-- **Penjelasan Kode:** Impor ini hanya dipakai selama fase *mock* di Bagian A dan dibersihkan kembali pada Bagian B saat diganti oleh `LearnerQuizController`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query database pada blok impor.
-
-```php
-    // [SEMENTARA / MOCK] Route simulasi UI QuizPlayer (akan diganti LearnerQuizController di Bagian B)
-    Route::get('/quizzes/{unit}', function (string $unit) {
-        return Inertia::render('Learner/QuizPlayer', [
-            'unit' => [
-                'id' => $unit,
-                'title' => 'Identitas, Sapaan & Kata Tanya',
-                'order_number' => 1,
-            ],
-            'quiz' => [
-                'id' => 'mock-quiz-1',
-                'title' => 'Kuis Bagian 1: Identitas, Sapaan & Kata Tanya',
-                'description' => 'Simulasi UI 4 jenis soal Kuis Bagian (mock sementara).',
-                'passing_score' => 75,
-            ],
-            'attempt' => [
-                'id' => 'mock-attempt-1',
-                'attempt_number' => 1,
-            ],
-            'questions' => [
-                [
-                    'id' => 'mock-q1',
-                    'question_type' => 'multiple_choice',
-                    'question_text' => "Apa arti kata ganti 'i kau'?",
-                    'question_data' => [
-                        'options' => [
-                            ['id' => 'A', 'label' => 'Aku'],
-                            ['id' => 'B', 'label' => 'Engkau'],
-                            ['id' => 'C', 'label' => 'Ia'],
-                            ['id' => 'D', 'label' => 'Mereka'],
-                        ],
-                    ],
-                    'points' => 25,
-                    'order_number' => 1,
-                ],
-                [
-                    'id' => 'mock-q2',
-                    'question_type' => 'word_order',
-                    'question_text' => "Susun balok kata berikut untuk arti 'saya juga':",
-                    'question_data' => [
-                        'words' => [
-                            ['id' => 'W1', 'text' => 'ren'],
-                            ['id' => 'W2', 'text' => "ya'"],
-                            ['id' => 'W3', 'text' => 'kumu'],
-                        ],
-                    ],
-                    'points' => 25,
-                    'order_number' => 2,
-                ],
-                [
-                    'id' => 'mock-q3',
-                    'question_type' => 'matching',
-                    'question_text' => 'Cocokkan salam dengan artinya:',
-                    'question_data' => [
-                        'left_items' => [
-                            ['id' => 'L1', 'text' => 'Siambae'],
-                            ['id' => 'L2', 'text' => 'Tabea'],
-                        ],
-                        'right_items' => [
-                            ['id' => 'R1', 'text' => 'Selamat siang'],
-                            ['id' => 'R2', 'text' => 'Selamat pagi'],
-                        ],
-                    ],
-                    'points' => 25,
-                    'order_number' => 3,
-                ],
-                [
-                    'id' => 'mock-q4',
-                    'question_type' => 'fill_blank',
-                    'question_text' => "Lengkapi ungkapan 'Terima kasih. Sampai ketemu lagi':",
-                    'question_data' => [
-                        'template' => 'Tirima kase. ___',
-                        'choices' => [
-                            ['id' => 'A', 'label' => 'Men musoma'],
-                            ['id' => 'B', 'label' => 'Siambae'],
-                            ['id' => 'C', 'label' => 'Tabea'],
-                        ],
-                    ],
-                    'points' => 25,
-                    'order_number' => 4,
-                ],
-            ],
-        ]);
-    })->name('quizzes.show');
-
-    Route::post('/quizzes/{unit}/submit', function () {
-        $responses = collect(request()->input('responses', []))->keyBy('question_id');
-        $q1Selected = data_get($responses->get('mock-q1'), 'response_data.selected_option');
-        $passed = $q1Selected === 'B';
-
-        return back()->with('quiz_result', [
-            'score' => $passed ? 85 : 50,
-            'status' => $passed ? 'passed' : 'failed',
-            'xp_awarded' => 0,
-            'new_badges' => [],
-            'unlocked_next_unit' => $passed ? [
-                'id' => 'mock-unit-2',
-                'title' => 'Keluarga, Tempat Tinggal & Arah',
-                'order_number' => 2,
-            ] : null,
-            'remedials' => [],
-            'review_items' => [
-                [
-                    'question_id' => 'mock-q1',
-                    'question_text' => "Apa arti kata ganti 'i kau'?",
-                    'is_correct' => $passed,
-                    'earned_points' => $passed ? 25 : 0,
-                    'max_points' => 25,
-                    'explanation' => "'i kau' berarti Engkau.",
-                ],
-            ],
-        ]);
-    })->name('quizzes.submit');
-```
-
-**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Rute Kuis)**
-- **Fungsi & Tujuan:** Menyediakan data *dummy* terstruktur untuk keempat jenis soal dan simulasi hasil `quiz_result` (lulus vs gagal) agar UI `QuizPlayer.jsx` dapat langsung diuji interaktif di browser sebelum service dan controller backend dihubungkan.
-- **Penjelasan Kode:**
-  - `GET /learner/quizzes/{unit}` menerima parameter string `$unit` (misalnya `mock-unit-1`) tanpa route-model binding `Unit::class` sehingga langsung merender 4 soal contoh tanpa menyentuh tabel `unit_quizzes`.
-  - `POST /learner/quizzes/{unit}/submit` memeriksa jawaban soal pertama (`mock-q1`): jika memilih `'B'`, simulasi mengembalikan status `'passed'` (`85 / 100` + `unlocked_next_unit`); jika memilih opsi lain, simulasi mengembalikan `'failed'` (`50 / 100`).
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau penulisan database; seluruh payload dibentuk di memori PHP sebagai simulasi sementara.
+---
 
 #### Task 4.3: Checkpoint Visual Browser (Bagian A)
 
@@ -511,6 +517,8 @@ php artisan serve
 ---
 
 ## Bagian B (Backend Nyata & Integrasi): Service, Controller & Rute Kuis
+
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
 
 ### Tujuan dan Konsep
 
@@ -540,238 +548,7 @@ Pada Bagian B ini kita mengganti rute simulasi dengan logika bisnis dan controll
 
 ### Langkah dan Kode Lengkap (Bagian B)
 
-#### Task 4.4: `AccessControlService` `[UBAH]` & `QuizService` `[BARU]` (v1)
-
-1. Buka `app/Services/AccessControlService.php` `[UBAH]` dan periksa/pastikan metode `canStartUnitQuiz(Profile $profile, Unit $unit): array` tersedia untuk mengecek kuis terbit, unit terbuka, dan kelulusan seluruh 5 pelajaran pada `content_version` terkini *(pada versi Modul 02 kerangka ini sudah disiapkan bersama `activeRemedialsForUnit()`; pada Bagian B Modul 04 ini kita aktif memakainya untuk gerbang kuis)*:
-
-```php
-    // ~ PASTIKAN / UBAH metode gerbang kelayakan Kuis Bagian di AccessControlService.php
-    public function canStartUnitQuiz(Profile $profile, Unit $unit): array
-    {
-        $quiz = $unit->quiz;
-        if (! $quiz || $quiz->status !== ContentStatus::Published) {
-            return ['allowed' => false, 'reason' => 'Kuis Bagian belum diterbitkan.'];
-        }
-
-        if (! $this->isUnitUnlocked($profile, $unit)) {
-            return ['allowed' => false, 'reason' => 'Bagian ini masih terkunci.'];
-        }
-
-        $lessons = $unit->lessons()->orderBy('order_number')->get();
-        if ($lessons->count() < 5) {
-            return ['allowed' => false, 'reason' => 'Seluruh 5 pelajaran dalam bagian harus tersedia.'];
-        }
-
-        foreach ($lessons as $lesson) {
-            if ($lesson->status !== ContentStatus::Published || ! $this->isLessonCompleted($profile, $lesson)) {
-                return ['allowed' => false, 'reason' => 'Selesaikan seluruh 5 pelajaran pada bagian ini terlebih dahulu.'];
-            }
-        }
-
-        $activeRemedials = $this->activeRemedialsForUnit($profile, $unit);
-        $hasPendingRemedial = $activeRemedials->contains(fn (RemedialAssignment $r) => $r->status !== RemedialStatus::Completed);
-
-        if ($hasPendingRemedial) {
-            return ['allowed' => false, 'reason' => 'Selesaikan seluruh pelajaran remedial yang direkomendasikan sebelum mengulang Kuis Bagian.'];
-        }
-
-        return ['allowed' => true, 'reason' => null];
-    }
-```
-
-**Penjelasan Kode — `app/Services/AccessControlService.php` (`canStartUnitQuiz`)**
-- **Fungsi & Tujuan:** Menjadi otoritas tunggal di server untuk memastikan Kuis Bagian hanya dapat dimulai bila kuis sudah `Published`, unitnya terbuka di `unit_unlocks`, tersedia 5 pelajaran `Published`, seluruh 5 pelajaran sudah diselesaikan pada `content_version` terkini, dan tidak ada remedial tertunda.
-- **Penjelasan Kode:** Mengembalikan struktur `['allowed' => bool, 'reason' => ?string]` agar pesan penolakan yang sama digunakan oleh `QuizController` (`422`), `QuizService` (`ValidationException`), dan `LearningPathController`. *(Selama belum ada `RemedialAssignment` yang dibuat sebelum Modul 05, `$activeRemedials` otomatis kosong dan blokir remedial aktif penuh saat Modul 05 disambungkan.)*
-- **Breakdown Query & Skema/Transaksi:** Memeriksa tabel `unit_quizzes`, `unit_unlocks`, `lessons`, `learner_lesson_progress`, dan `remedial_assignments`.
-
-2. Buat berkas `app/Services/QuizService.php` `[BARU]` (v1) dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Services;
-
-use App\Enums\AttemptStatus;
-use App\Models\Profile;
-use App\Models\QuizAttempt;
-use App\Models\QuizQuestion;
-use App\Models\QuizResponse;
-use App\Models\Unit;
-use App\Models\UnitUnlock;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-
-class QuizService
-{
-    public function __construct(
-        private AccessControlService $accessControlService,
-        private ScoringService $scoringService,
-    ) {
-    }
-
-    public function startOrResumeAttempt(Profile $profile, Unit $unit): QuizAttempt
-    {
-        $eligibility = $this->accessControlService->canStartUnitQuiz($profile, $unit);
-        if (! $eligibility['allowed']) {
-            throw ValidationException::withMessages([
-                'quiz' => $eligibility['reason'],
-            ]);
-        }
-
-        $quiz = $unit->quiz;
-
-        return DB::transaction(function () use ($profile, $quiz) {
-            $existing = QuizAttempt::where('user_id', $profile->id)
-                ->where('quiz_id', $quiz->id)
-                ->where('status', AttemptStatus::InProgress)
-                ->first();
-
-            if ($existing) {
-                return $existing;
-            }
-
-            $nextAttemptNumber = (int) QuizAttempt::where('user_id', $profile->id)
-                ->where('quiz_id', $quiz->id)
-                ->max('attempt_number') + 1;
-
-            return QuizAttempt::create([
-                'user_id' => $profile->id,
-                'quiz_id' => $quiz->id,
-                'attempt_number' => $nextAttemptNumber,
-                'status' => AttemptStatus::InProgress,
-                'content_version' => $quiz->content_version,
-                'started_at' => now(),
-            ]);
-        });
-    }
-
-    public function submitAttempt(QuizAttempt $attempt, array $responsesInput): array
-    {
-        if ($attempt->status !== AttemptStatus::InProgress) {
-            throw ValidationException::withMessages([
-                'attempt' => 'Percobaan kuis ini sudah selesai.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($attempt, $responsesInput) {
-            $quiz = $attempt->quiz()->with(['unit', 'questions.answerKey', 'questions.primaryLesson:id,title,order_number'])->firstOrFail();
-            $questions = $quiz->questions;
-
-            $mappedInput = collect($responsesInput)->keyBy('question_id');
-
-            foreach ($questions as $question) {
-                $item = $mappedInput->get($question->id);
-                if (! $item || empty($item['response_data'])) {
-                    throw ValidationException::withMessages([
-                        'responses' => 'Semua soal kuis wajib dijawab sebelum dikirim.',
-                    ]);
-                }
-            }
-
-            $totalMax = 0.0;
-            $totalEarned = 0.0;
-            $reviewItems = [];
-
-            foreach ($questions as $question) {
-                $responseData = $mappedInput->get($question->id)['response_data'];
-                $grade = $this->scoringService->gradeQuestion($question, $responseData);
-
-                QuizResponse::updateOrCreate(
-                    [
-                        'attempt_id' => $attempt->id,
-                        'question_id' => $question->id,
-                    ],
-                    [
-                        'response_data' => $responseData,
-                        'is_correct' => $grade['is_correct'],
-                        'earned_points' => $grade['earned_points'],
-                        'submitted_at' => now(),
-                    ]
-                );
-
-                $totalMax += (float) $question->points;
-                $totalEarned += (float) $grade['earned_points'];
-
-                $reviewItems[] = [
-                    'question_id' => $question->id,
-                    'question_text' => $question->question_text,
-                    'is_correct' => $grade['is_correct'],
-                    'earned_points' => $grade['earned_points'],
-                    'max_points' => (float) $question->points,
-                    'explanation' => $question->explanation,
-                    'primary_lesson_title' => $question->primaryLesson?->title,
-                ];
-            }
-
-            $score = $this->scoringService->calculatePercentage($totalEarned, $totalMax);
-            $passed = $score >= (float) $quiz->passing_score;
-            $status = $passed ? AttemptStatus::Passed : AttemptStatus::Failed;
-
-            $attempt->update([
-                'score' => $score,
-                'status' => $status,
-                'completed_at' => now(),
-            ]);
-
-            $profile = $attempt->profile;
-            $xpAwarded = 0;
-            $newBadges = [];
-            $unlockedNextUnit = null;
-            $remedials = [];
-
-            if ($passed) {
-                $nextUnit = Unit::where('order_number', $quiz->unit->order_number + 1)->first();
-                if ($nextUnit) {
-                    UnitUnlock::firstOrCreate(
-                        [
-                            'user_id' => $profile->id,
-                            'unit_id' => $nextUnit->id,
-                        ],
-                        ['unlocked_at' => now()]
-                    );
-                    $unlockedNextUnit = [
-                        'id' => $nextUnit->id,
-                        'title' => $nextUnit->title,
-                        'order_number' => $nextUnit->order_number,
-                    ];
-                }
-            }
-
-            return [
-                'score' => $score,
-                'status' => $status->value,
-                'xp_awarded' => $xpAwarded,
-                'new_badges' => $newBadges,
-                'unlocked_next_unit' => $unlockedNextUnit,
-                'remedials' => $remedials,
-                'review_items' => $reviewItems,
-            ];
-        });
-    }
-}
-```
-
-**Penjelasan Kode — `app/Services/QuizService.php` (v1)**
-- **Fungsi & Tujuan:** Mengelola siklus hidup percobaan Kuis Bagian di sisi server: memulai/melanjutkan percobaan, mewajibkan seluruh soal terisi, menilai setiap soal dengan `answerKey` hanya di server, mencatat kelulusan `>= 75`, dan otomatis membuka Bagian berikutnya tanpa pernah mengunci ulang unit yang sudah terbuka.
-- **Penjelasan Kode:**
-  - Constructor v1 menyuntikkan `AccessControlService` dan `ScoringService`. Pada **Modul 05** kita menambahkan `RecommendationService` untuk cabang gagal kuis, dan pada **Modul 06** kita menambahkan `GamificationService` untuk `+25 XP` dan evaluasi lencana.
-  - `submitAttempt()` mengembalikan struktur lengkap (`score`, `status`, `xp_awarded => 0`, `new_badges => []`, `unlocked_next_unit`, `remedials => []`, `review_items`) yang langsung kompatibel dengan `QuizPlayer.jsx`.
-- **Breakdown Query & Skema/Transaksi:**
-  - `DB::transaction()` membungkus eager-load `questions.answerKey`, penyimpanan seluruh `QuizResponse`, pembaruan `QuizAttempt`, serta `UnitUnlock::firstOrCreate(['user_id' => $profile->id, 'unit_id' => $nextUnit->id], ['unlocked_at' => now()])` yang bersifat idempoten.
-
-Periksa sintaks kedua service:
-
-```powershell
-php -l app/Services/AccessControlService.php
-php -l app/Services/QuizService.php
-```
-
-**Penjelasan Kode — Checkpoint Verifikasi Task 4.4**
-- **Fungsi & Tujuan:** Memastikan tidak ada galat sintaks PHP pada `AccessControlService` dan `QuizService` sebelum dihubungkan ke controller.
-- **Penjelasan Kode:** `php -l` memeriksa parse tree kedua file PHP.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query dijalankan saat linting.
-
-#### Task 4.5: `QuizController`, `LearningPathController`, `HandleInertiaRequests`, & Integrasi Rute `[UBAH → INTEGRASI BACKEND]`
+#### Task 4.4: `QuizController`, `LearningPathController`, `HandleInertiaRequests`, & Integrasi Rute `[UBAH → INTEGRASI BACKEND]`
 
 1. Buat controller `app/Http/Controllers/Learner/QuizController.php` `[BARU]` dengan isi lengkap berikut:
 
@@ -1029,6 +806,239 @@ use App\Http\Controllers\Learner\QuizController as LearnerQuizController;
 - **Fungsi & Tujuan:** Menyambungkan `/learner/quizzes/{unit}` (`GET`) dan `/learner/quizzes/{unit}/submit` (`POST`) ke `LearnerQuizController` di bawah proteksi middleware `auth` dan `role:learner`.
 - **Penjelasan Kode:** Route model binding `{unit}` otomatis mengambil model `Unit` dari UUID URL; akses non-`learner` otomatis ditolak dengan HTTP `403`.
 - **Breakdown Query & Skema/Transaksi:** Tidak ada query pada definisi rute; Laravel me-resolve `{unit}` sebelum masuk ke `QuizController`.
+
+---
+
+#### Task 4.5: `AccessControlService` `[UBAH]` & `QuizService` `[BARU]` (v1)
+
+1. Buka `app/Services/AccessControlService.php` `[UBAH]` dan periksa/pastikan metode `canStartUnitQuiz(Profile $profile, Unit $unit): array` tersedia untuk mengecek kuis terbit, unit terbuka, dan kelulusan seluruh 5 pelajaran pada `content_version` terkini *(pada versi Modul 02 kerangka ini sudah disiapkan bersama `activeRemedialsForUnit()`; pada Bagian B Modul 04 ini kita aktif memakainya untuk gerbang kuis)*:
+
+```php
+    // ~ PASTIKAN / UBAH metode gerbang kelayakan Kuis Bagian di AccessControlService.php
+    public function canStartUnitQuiz(Profile $profile, Unit $unit): array
+    {
+        $quiz = $unit->quiz;
+        if (! $quiz || $quiz->status !== ContentStatus::Published) {
+            return ['allowed' => false, 'reason' => 'Kuis Bagian belum diterbitkan.'];
+        }
+
+        if (! $this->isUnitUnlocked($profile, $unit)) {
+            return ['allowed' => false, 'reason' => 'Bagian ini masih terkunci.'];
+        }
+
+        $lessons = $unit->lessons()->orderBy('order_number')->get();
+        if ($lessons->count() < 5) {
+            return ['allowed' => false, 'reason' => 'Seluruh 5 pelajaran dalam bagian harus tersedia.'];
+        }
+
+        foreach ($lessons as $lesson) {
+            if ($lesson->status !== ContentStatus::Published || ! $this->isLessonCompleted($profile, $lesson)) {
+                return ['allowed' => false, 'reason' => 'Selesaikan seluruh 5 pelajaran pada bagian ini terlebih dahulu.'];
+            }
+        }
+
+        $activeRemedials = $this->activeRemedialsForUnit($profile, $unit);
+        $hasPendingRemedial = $activeRemedials->contains(fn (RemedialAssignment $r) => $r->status !== RemedialStatus::Completed);
+
+        if ($hasPendingRemedial) {
+            return ['allowed' => false, 'reason' => 'Selesaikan seluruh pelajaran remedial yang direkomendasikan sebelum mengulang Kuis Bagian.'];
+        }
+
+        return ['allowed' => true, 'reason' => null];
+    }
+```
+
+**Penjelasan Kode — `app/Services/AccessControlService.php` (`canStartUnitQuiz`)**
+- **Fungsi & Tujuan:** Menjadi otoritas tunggal di server untuk memastikan Kuis Bagian hanya dapat dimulai bila kuis sudah `Published`, unitnya terbuka di `unit_unlocks`, tersedia 5 pelajaran `Published`, seluruh 5 pelajaran sudah diselesaikan pada `content_version` terkini, dan tidak ada remedial tertunda.
+- **Penjelasan Kode:** Mengembalikan struktur `['allowed' => bool, 'reason' => ?string]` agar pesan penolakan yang sama digunakan oleh `QuizController` (`422`), `QuizService` (`ValidationException`), dan `LearningPathController`. *(Selama belum ada `RemedialAssignment` yang dibuat sebelum Modul 05, `$activeRemedials` otomatis kosong dan blokir remedial aktif penuh saat Modul 05 disambungkan.)*
+- **Breakdown Query & Skema/Transaksi:** Memeriksa tabel `unit_quizzes`, `unit_unlocks`, `lessons`, `learner_lesson_progress`, dan `remedial_assignments`.
+
+2. Buat berkas `app/Services/QuizService.php` `[BARU]` (v1) dengan isi lengkap berikut:
+
+```php
+<?php
+
+namespace App\Services;
+
+use App\Enums\AttemptStatus;
+use App\Models\Profile;
+use App\Models\QuizAttempt;
+use App\Models\QuizQuestion;
+use App\Models\QuizResponse;
+use App\Models\Unit;
+use App\Models\UnitUnlock;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class QuizService
+{
+    public function __construct(
+        private AccessControlService $accessControlService,
+        private ScoringService $scoringService,
+    ) {
+    }
+
+    public function startOrResumeAttempt(Profile $profile, Unit $unit): QuizAttempt
+    {
+        $eligibility = $this->accessControlService->canStartUnitQuiz($profile, $unit);
+        if (! $eligibility['allowed']) {
+            throw ValidationException::withMessages([
+                'quiz' => $eligibility['reason'],
+            ]);
+        }
+
+        $quiz = $unit->quiz;
+
+        return DB::transaction(function () use ($profile, $quiz) {
+            $existing = QuizAttempt::where('user_id', $profile->id)
+                ->where('quiz_id', $quiz->id)
+                ->where('status', AttemptStatus::InProgress)
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+
+            $nextAttemptNumber = (int) QuizAttempt::where('user_id', $profile->id)
+                ->where('quiz_id', $quiz->id)
+                ->max('attempt_number') + 1;
+
+            return QuizAttempt::create([
+                'user_id' => $profile->id,
+                'quiz_id' => $quiz->id,
+                'attempt_number' => $nextAttemptNumber,
+                'status' => AttemptStatus::InProgress,
+                'content_version' => $quiz->content_version,
+                'started_at' => now(),
+            ]);
+        });
+    }
+
+    public function submitAttempt(QuizAttempt $attempt, array $responsesInput): array
+    {
+        if ($attempt->status !== AttemptStatus::InProgress) {
+            throw ValidationException::withMessages([
+                'attempt' => 'Percobaan kuis ini sudah selesai.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($attempt, $responsesInput) {
+            $quiz = $attempt->quiz()->with(['unit', 'questions.answerKey', 'questions.primaryLesson:id,title,order_number'])->firstOrFail();
+            $questions = $quiz->questions;
+
+            $mappedInput = collect($responsesInput)->keyBy('question_id');
+
+            foreach ($questions as $question) {
+                $item = $mappedInput->get($question->id);
+                if (! $item || empty($item['response_data'])) {
+                    throw ValidationException::withMessages([
+                        'responses' => 'Semua soal kuis wajib dijawab sebelum dikirim.',
+                    ]);
+                }
+            }
+
+            $totalMax = 0.0;
+            $totalEarned = 0.0;
+            $reviewItems = [];
+
+            foreach ($questions as $question) {
+                $responseData = $mappedInput->get($question->id)['response_data'];
+                $grade = $this->scoringService->gradeQuestion($question, $responseData);
+
+                QuizResponse::updateOrCreate(
+                    [
+                        'attempt_id' => $attempt->id,
+                        'question_id' => $question->id,
+                    ],
+                    [
+                        'response_data' => $responseData,
+                        'is_correct' => $grade['is_correct'],
+                        'earned_points' => $grade['earned_points'],
+                        'submitted_at' => now(),
+                    ]
+                );
+
+                $totalMax += (float) $question->points;
+                $totalEarned += (float) $grade['earned_points'];
+
+                $reviewItems[] = [
+                    'question_id' => $question->id,
+                    'question_text' => $question->question_text,
+                    'is_correct' => $grade['is_correct'],
+                    'earned_points' => $grade['earned_points'],
+                    'max_points' => (float) $question->points,
+                    'explanation' => $question->explanation,
+                    'primary_lesson_title' => $question->primaryLesson?->title,
+                ];
+            }
+
+            $score = $this->scoringService->calculatePercentage($totalEarned, $totalMax);
+            $passed = $score >= (float) $quiz->passing_score;
+            $status = $passed ? AttemptStatus::Passed : AttemptStatus::Failed;
+
+            $attempt->update([
+                'score' => $score,
+                'status' => $status,
+                'completed_at' => now(),
+            ]);
+
+            $profile = $attempt->profile;
+            $xpAwarded = 0;
+            $newBadges = [];
+            $unlockedNextUnit = null;
+            $remedials = [];
+
+            if ($passed) {
+                $nextUnit = Unit::where('order_number', $quiz->unit->order_number + 1)->first();
+                if ($nextUnit) {
+                    UnitUnlock::firstOrCreate(
+                        [
+                            'user_id' => $profile->id,
+                            'unit_id' => $nextUnit->id,
+                        ],
+                        ['unlocked_at' => now()]
+                    );
+                    $unlockedNextUnit = [
+                        'id' => $nextUnit->id,
+                        'title' => $nextUnit->title,
+                        'order_number' => $nextUnit->order_number,
+                    ];
+                }
+            }
+
+            return [
+                'score' => $score,
+                'status' => $status->value,
+                'xp_awarded' => $xpAwarded,
+                'new_badges' => $newBadges,
+                'unlocked_next_unit' => $unlockedNextUnit,
+                'remedials' => $remedials,
+                'review_items' => $reviewItems,
+            ];
+        });
+    }
+}
+```
+
+**Penjelasan Kode — `app/Services/QuizService.php` (v1)**
+- **Fungsi & Tujuan:** Mengelola siklus hidup percobaan Kuis Bagian di sisi server: memulai/melanjutkan percobaan, mewajibkan seluruh soal terisi, menilai setiap soal dengan `answerKey` hanya di server, mencatat kelulusan `>= 75`, dan otomatis membuka Bagian berikutnya tanpa pernah mengunci ulang unit yang sudah terbuka.
+- **Penjelasan Kode:**
+  - Constructor v1 menyuntikkan `AccessControlService` dan `ScoringService`. Pada **Modul 05** kita menambahkan `RecommendationService` untuk cabang gagal kuis, dan pada **Modul 06** kita menambahkan `GamificationService` untuk `+25 XP` dan evaluasi lencana.
+  - `submitAttempt()` mengembalikan struktur lengkap (`score`, `status`, `xp_awarded => 0`, `new_badges => []`, `unlocked_next_unit`, `remedials => []`, `review_items`) yang langsung kompatibel dengan `QuizPlayer.jsx`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `DB::transaction()` membungkus eager-load `questions.answerKey`, penyimpanan seluruh `QuizResponse`, pembaruan `QuizAttempt`, serta `UnitUnlock::firstOrCreate(['user_id' => $profile->id, 'unit_id' => $nextUnit->id], ['unlocked_at' => now()])` yang bersifat idempoten.
+
+Periksa sintaks kedua service:
+
+```powershell
+php -l app/Services/AccessControlService.php
+php -l app/Services/QuizService.php
+```
+
+**Penjelasan Kode — Checkpoint Verifikasi Task 4.5**
+- **Fungsi & Tujuan:** Memastikan tidak ada galat sintaks PHP pada `AccessControlService` dan `QuizService` sebelum dihubungkan ke controller.
+- **Penjelasan Kode:** `php -l` memeriksa parse tree kedua file PHP.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query dijalankan saat linting.
 
 ---
 

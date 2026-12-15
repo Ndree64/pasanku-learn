@@ -2,7 +2,7 @@
 
 # Modul 03 (Increment 1C): Halaman Pelajaran, Materi Microlearning & 4 Komponen Latihan Interaktif
 
-Pada Modul 02, Pelajar sudah dapat membuka Jalur Belajar (`/learner`) dan Kamus Digital (`/learner/kamus`). Kini pada Modul 03 (**Increment 1C**), kita menuntaskan pengalaman belajar inti **Pelajaran & Latihan Interaktif** dengan alur **Frontend-First (Opsi 2)**:
+Pada Modul 02, Pelajar sudah dapat membuka Jalur Belajar (`/learner`) dan Kamus Digital (`/learner/kamus`). Kini pada Modul 03 (**Increment 1C**), kita menuntaskan pengalaman belajar inti **Pelajaran & Latihan Interaktif** dengan alur **Top-Down per Fitur (Frontend-First, Opsi 3)**:
 
 1. **Bagian A — Frontend First:** Membangun `FocusLayout`, `QuestionSummary`, empat komponen soal terstruktur (`MultipleChoice`, `WordOrder`, `MatchingPairs`, `FillBlank`), dan halaman `LessonPlayer`, ditambah penyiapan flash Inertia (`lesson_feedback` & `lesson_result`) serta rute mock sementara (`[SEMENTARA / MOCK]`) di `routes/web.php` agar tombol **Periksa Jawaban** dan panel hasil dapat langsung diuji interaktif di browser (**Checkpoint Visual Browser**).
 2. **Bagian B — Backend Nyata & Integrasi:** Membangun `ScoringService`, `LearningService` (mode reguler), dan `LessonController` dengan proyeksi kolom eksplisit tanpa relasi `answerKey` maupun kolom `explanation`, lalu menyambungkan rute `learner.lessons.*` ke controller asli (`[UBAH → INTEGRASI BACKEND]`).
@@ -22,674 +22,9 @@ Pada Modul 02, Pelajar sudah dapat membuka Jalur Belajar (`/learner`) dan Kamus 
 
 ## Bagian A — Frontend First (UI React + Mock Route Sementara)
 
-### Task 3.1: `FocusLayout` & `QuestionSummary` `[BARU]`
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
 
-#### Tujuan dan Konsep
-
-1. **`FocusLayout.jsx`:** Layout khusus sesi belajar dan kuis bebas distraksi (tanpa sidebar maupun *bottom navigation*). Hanya menampilkan tombol tutup (`X`) menuju `closeHref`, bilah progres `ProgressBar`, label langkah di sisi kanan, serta area konten terpusat (`max-w-[960px]`). Layout ini juga sudah mendukung prop `isPreview` untuk Mode Pratinjau Admin di Increment 3.
-2. **`QuestionSummary.jsx`:** Komponen tampilan ringkasan terstruktur untuk seluruh 4 jenis soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`) beserta visualisasi kunci jawabannya yang akan dipakai ulang pada Modul Admin (Increment 3).
-
-#### Berkas yang Dibuat
-
-- `resources/js/Layouts/FocusLayout.jsx` `[BARU]`
-- `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
-
-#### Langkah dan Kode Lengkap
-
-##### 1. `resources/js/Layouts/FocusLayout.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { Link } from '@inertiajs/react';
-import { X, Eye } from 'lucide-react';
-import ProgressBar from '../Components/UI/ProgressBar';
-
-export default function FocusLayout({
-    children,
-    closeHref = '/learner',
-    progressValue = 0,
-    progressMax = 100,
-    progressTone = 'success',
-    progressLabel = '',
-    isPreview = false,
-}) {
-    return (
-        <div className="min-h-screen bg-canvas text-ink flex flex-col">
-            {isPreview && (
-                <div
-                    role="region"
-                    aria-label="Mode Pratinjau"
-                    className="sticky top-0 z-30 bg-accent-tint border-b-2 border-accent-border px-4 py-2"
-                >
-                    <div className="max-w-[960px] mx-auto flex items-center justify-between gap-3">
-                        <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
-                            <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            Mode Pratinjau: progres tidak disimpan
-                        </span>
-                        <Link
-                            href="/preview"
-                            className="inline-flex items-center min-h-11 px-3 rounded-[12px] bg-surface border border-accent-border text-xs font-bold text-ink"
-                        >
-                            Kembali ke Pratinjau
-                        </Link>
-                    </div>
-                </div>
-            )}
-
-            <header className="sticky top-0 z-20 bg-surface border-b border-border-subtle shadow-focal">
-                <div className="max-w-[960px] mx-auto px-4 py-2.5 flex items-center gap-3 sm:gap-4">
-                    <Link
-                        href={closeHref}
-                        aria-label="Tutup sesi belajar"
-                        className="inline-flex items-center justify-center w-11 h-11 rounded-[12px] border border-border-control bg-surface text-ink hover:bg-surface-soft shrink-0"
-                    >
-                        <X className="w-5 h-5" aria-hidden="true" />
-                    </Link>
-
-                    <div className="flex-1 min-w-0">
-                        <ProgressBar
-                            value={progressValue}
-                            max={progressMax}
-                            tone={progressTone}
-                            label={progressLabel || 'Progres sesi'}
-                        />
-                    </div>
-
-                    {progressLabel && (
-                        <span className="text-xs sm:text-sm font-bold text-ink-soft whitespace-nowrap shrink-0">
-                            {progressLabel}
-                        </span>
-                    )}
-                </div>
-            </header>
-
-            <main className="flex-1 w-full max-w-[960px] mx-auto px-4 py-4 sm:py-5">
-                {children}
-            </main>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Layouts/FocusLayout.jsx`**
-- **Fungsi & Tujuan:** Menyediakan wadah belajar bebas distraksi untuk `LessonPlayer` (dan `QuizPlayer` di Modul 04) dengan header lengket berisi tombol keluar, bilah progres, dan indikator langkah.
-- **Penjelasan Kode:**
-  - Tombol tutup (`Link` ke `closeHref`) berukuran `44×44px` (`w-11 h-11`) dengan `aria-label="Tutup sesi belajar"`.
-  - Meneruskan `progressValue`, `progressMax`, dan `progressTone` (`'success'` untuk sesi reguler, `'accent'` untuk sesi remedial) ke komponen `ProgressBar` dari Modul 02.
-
-##### 2. `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { CheckCircle2 } from 'lucide-react';
-
-const QUESTION_TYPE_LABELS = {
-    multiple_choice: 'Pilihan Ganda',
-    word_order: 'Susun Kata',
-    matching: 'Mencocokkan Pasangan',
-    fill_blank: 'Melengkapi Kalimat Rumpang',
-};
-
-export function questionTypeLabel(type) {
-    return QUESTION_TYPE_LABELS[type] ?? type;
-}
-
-export default function QuestionSummary({ question }) {
-    const qType = question.question_type;
-    const qData = question.question_data || {};
-    const aKey = question.answer_key || {};
-
-    if (qType === 'multiple_choice') {
-        const correctId = aKey.correct_option;
-        const options = qData.options || [];
-
-        return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {options.map((opt) => {
-                    const isCorrect = opt.id === correctId;
-                    return (
-                        <div
-                            key={opt.id}
-                            className={`px-3 py-2 rounded-[10px] border text-sm flex items-center justify-between gap-2 ${
-                                isCorrect
-                                    ? 'bg-success-tint border-success text-ink font-semibold'
-                                    : 'bg-surface border-border-subtle text-ink-soft'
-                            }`}
-                        >
-                            <span>
-                                <strong className="mr-1.5">{opt.id}.</strong>
-                                {opt.label}
-                            </span>
-                            {isCorrect && <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />}
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-
-    if (qType === 'word_order') {
-        const words = qData.words || [];
-        const wordMap = Object.fromEntries(words.map((w) => [w.id, w.text]));
-        const correctOrder = aKey.correct_order || [];
-
-        return (
-            <div className="space-y-2">
-                <div className="flex flex-wrap gap-1.5">
-                    {words.map((w) => {
-                        const isUsed = correctOrder.includes(w.id);
-                        return (
-                            <span
-                                key={w.id}
-                                className={`px-2.5 py-1 rounded-[8px] border text-xs ${
-                                    isUsed
-                                        ? 'bg-surface border-border-control text-ink font-semibold'
-                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
-                                }`}
-                            >
-                                {w.text}
-                            </span>
-                        );
-                    })}
-                </div>
-                {correctOrder.length > 0 && (
-                    <div className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex items-center justify-between gap-2 text-ink">
-                        <span>
-                            <strong>Kunci urutan:</strong>{' '}
-                            {correctOrder.map((id) => wordMap[id] || id).join(' ')}
-                        </span>
-                        <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-                    </div>
-                )}
-            </div>
-        );
-    }
-
-    if (qType === 'matching') {
-        const leftItems = qData.left_items || [];
-        const rightMap = Object.fromEntries((qData.right_items || []).map((r) => [r.id, r.text]));
-        const pairs = aKey.pairs || {};
-
-        return (
-            <div className="space-y-1.5">
-                {leftItems.map((left) => {
-                    const rightId = pairs[left.id];
-                    return (
-                        <div
-                            key={left.id}
-                            className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex flex-wrap items-center justify-between gap-2 text-ink"
-                        >
-                            <span className="font-semibold">{left.text}</span>
-                            <span className="text-xs font-bold text-success">
-                                Pasangan: {rightMap[rightId] || rightId || '-'}
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-
-    if (qType === 'fill_blank') {
-        const correctChoiceId = aKey.correct_choice;
-        const choices = qData.choices || [];
-
-        return (
-            <div className="space-y-2">
-                <p className="px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-sm text-ink font-medium">
-                    Kalimat: {qData.template || '___'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    {choices.map((ch) => {
-                        const isCorrect = ch.id === correctChoiceId;
-                        return (
-                            <span
-                                key={ch.id}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs ${
-                                    isCorrect
-                                        ? 'bg-success-tint border-success text-ink font-bold'
-                                        : 'bg-surface border-border-subtle text-ink-soft'
-                                }`}
-                            >
-                                <span>
-                                    {ch.id}. {ch.label}
-                                </span>
-                                {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />}
-                            </span>
-                        );
-                    })}
-                </div>
-            </div>
-        );
-    }
-
-    return null;
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/UI/QuestionSummary.jsx`**
-- **Fungsi & Tujuan:** Merender pratinjau ringkasan empat tipe soal beserta indikator kunci jawaban (dipakai di panel Admin pada Increment 3; tidak pernah dipakai di sisi Pelajar).
-- **Penjelasan Kode:** Mengekspor helper `questionTypeLabel(type)` serta komponen `QuestionSummary` yang bercabang seragam untuk `multiple_choice`, `word_order`, `matching`, dan `fill_blank`.
-
----
-
-### Task 3.2: Empat Komponen Soal Interaktif (`Components/Questions/*`) `[BARU]`
-
-#### Tujuan dan Konsep
-
-PASANKU mendukung tepat **4 jenis soal terstruktur** (`QuestionType`), masing-masing memiliki bentuk `question_data` (yang dikirim ke browser Pelajar) dan `response_data` (yang dikirim balik ke server saat submit):
-
-| Komponen | `question_type` | Struktur `question_data` | Struktur `value` (`response_data`) |
-| --- | --- | --- | --- |
-| `MultipleChoice.jsx` | `multiple_choice` | `{ options: [{ id, label }] }` | `{ selected_option: "A" }` |
-| `WordOrder.jsx` | `word_order` | `{ words: [{ id, text }] }` | `{ ordered_words: ["W2", "W1"] }` |
-| `MatchingPairs.jsx` | `matching` | `{ left_items: [{ id, text }], right_items: [{ id, text }] }` | `{ pairs: { L1: "R2", ... } }` |
-| `FillBlank.jsx` | `fill_blank` | `{ template: "... ___ ...", choices: [{ id, label }] }` | `{ selected_choice: "B" }` |
-
-#### Berkas yang Dibuat
-
-- `resources/js/Components/Questions/MultipleChoice.jsx` `[BARU]`
-- `resources/js/Components/Questions/WordOrder.jsx` `[BARU]`
-- `resources/js/Components/Questions/MatchingPairs.jsx` `[BARU]`
-- `resources/js/Components/Questions/FillBlank.jsx` `[BARU]`
-
-#### Langkah dan Kode Lengkap
-
-##### 1. `resources/js/Components/Questions/MultipleChoice.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { Check } from 'lucide-react';
-
-export default function MultipleChoice({
-    question,
-    value = null,
-    onChange,
-    disabled = false,
-}) {
-    const selectedOption = value?.selected_option || '';
-    const options = question.question_data?.options || [];
-
-    return (
-        <div className="space-y-3" role="radiogroup" aria-label={question.question_text}>
-            {options.map((opt) => {
-                const isSelected = selectedOption === opt.id;
-                return (
-                    <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        disabled={disabled}
-                        onClick={() => onChange({ selected_option: opt.id })}
-                        className={`w-full min-h-12 px-4 py-3 rounded-[12px] border text-left flex items-center justify-between gap-3 transition-colors ${
-                            isSelected
-                                ? 'bg-surface-highlight border-2 border-brand text-ink font-semibold'
-                                : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
-                        }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <span
-                                className={`w-8 h-8 rounded-[8px] flex items-center justify-center text-sm font-bold shrink-0 ${
-                                    isSelected
-                                        ? 'bg-brand text-white'
-                                        : 'bg-surface-soft text-ink border border-border-subtle'
-                                }`}
-                            >
-                                {opt.id}
-                            </span>
-                            <span className="text-[15px]">{opt.label}</span>
-                        </div>
-                        {isSelected && <Check className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />}
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/Questions/MultipleChoice.jsx`**
-- **Fungsi & Tujuan:** Komponen soal Pilihan Ganda untuk terjemahan Bahasa Pasan ↔ Bahasa Indonesia maupun pemahaman konsep.
-- **Penjelasan Kode:** Merender daftar opsi dalam `role="radiogroup"` dengan masing-masing tombol memakai `role="radio"` dan `aria-checked`, tinggi minimum `48px` (`min-h-12`), serta memanggil `onChange({ selected_option: opt.id })` saat diklik.
-
-##### 2. `resources/js/Components/Questions/WordOrder.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { RotateCcw, X } from 'lucide-react';
-
-export default function WordOrder({
-    question,
-    value = null,
-    onChange,
-    disabled = false,
-}) {
-    const words = question.question_data?.words || [];
-    const orderedIds = Array.isArray(value?.ordered_words) ? value.ordered_words : [];
-    const wordMap = Object.fromEntries(words.map((w) => [w.id, w]));
-
-    const emitOrder = (nextOrder) => {
-        onChange(nextOrder.length > 0 ? { ordered_words: nextOrder } : null);
-    };
-
-    const handleAddWord = (wordId) => {
-        if (disabled || orderedIds.includes(wordId)) return;
-        emitOrder([...orderedIds, wordId]);
-    };
-
-    const handleRemoveWord = (wordId) => {
-        if (disabled) return;
-        emitOrder(orderedIds.filter((id) => id !== wordId));
-    };
-
-    const handleReset = () => {
-        if (disabled) return;
-        onChange(null);
-    };
-
-    return (
-        <div className="space-y-4">
-            <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-                        Susunan Jawaban
-                    </span>
-                    {orderedIds.length > 0 && (
-                        <button
-                            type="button"
-                            disabled={disabled}
-                            onClick={handleReset}
-                            className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface text-xs font-bold text-ink-soft hover:text-ink disabled:opacity-40"
-                        >
-                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Atur Ulang</span>
-                        </button>
-                    )}
-                </div>
-
-                <div
-                    role="region"
-                    aria-label="Area susunan jawaban"
-                    className="min-h-[68px] p-3.5 rounded-[16px] border-2 border-dashed border-border-control bg-surface-soft flex flex-wrap items-center gap-2"
-                >
-                    {orderedIds.length === 0 ? (
-                        <span className="text-sm text-ink-soft">
-                            Pilih balok kata di bawah secara berurutan untuk menyusun jawaban.
-                        </span>
-                    ) : (
-                        orderedIds.map((wordId, idx) => {
-                            const word = wordMap[wordId];
-                            if (!word) return null;
-                            return (
-                                <button
-                                    key={wordId}
-                                    type="button"
-                                    disabled={disabled}
-                                    onClick={() => handleRemoveWord(wordId)}
-                                    aria-label={`Hapus kata ${word.text} dari posisi ${idx + 1}`}
-                                    className="inline-flex items-center gap-2 min-h-11 px-3.5 py-2 rounded-[12px] border-2 border-brand bg-surface-highlight text-sm font-bold text-ink hover:bg-brand-tint disabled:opacity-60"
-                                >
-                                    <span className="w-5 h-5 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shrink-0">
-                                        {idx + 1}
-                                    </span>
-                                    <span>{word.text}</span>
-                                    <X className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-                                </button>
-                            );
-                        })
-                    )}
-                </div>
-            </div>
-
-            <div className="space-y-2">
-                <span className="block text-xs font-bold uppercase tracking-wider text-ink-soft">
-                    Bank Balok Kata
-                </span>
-                <div className="flex flex-wrap gap-2.5" role="group" aria-label={question.question_text}>
-                    {words.map((word) => {
-                        const isUsed = orderedIds.includes(word.id);
-                        return (
-                            <button
-                                key={word.id}
-                                type="button"
-                                disabled={disabled || isUsed}
-                                aria-pressed={isUsed}
-                                onClick={() => handleAddWord(word.id)}
-                                className={`min-h-11 px-4 py-2 rounded-[12px] border text-sm font-bold transition-colors ${
-                                    isUsed
-                                        ? 'border-dashed border-border-control bg-surface-soft text-ink-soft opacity-45 cursor-not-allowed'
-                                        : 'border-border-control border-b-[3px] bg-surface text-ink hover:bg-surface-highlight active:translate-y-0.5'
-                                }`}
-                            >
-                                {word.text}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/Questions/WordOrder.jsx`**
-- **Fungsi & Tujuan:** Komponen soal **Susun Kata** (*tap-to-assemble* ala Duolingo) yang menyusun balok kata ke area jawaban dan mendukung pengecoh (*distractor*) tanpa harus menggunakan seluruh balok.
-- **Penjelasan Kode:**
-  - `orderedIds` menyimpan urutan ID kata yang telah dipilih (`value.ordered_words`). Mengetuk balok di **Bank Balok Kata** memanggil `handleAddWord`, mengetuk chip di **Susunan Jawaban** menghapusnya lewat `handleRemoveWord`, dan `Atur Ulang` mengembalikan `null` sehingga tombol *Periksa Jawaban* ikut nonaktif.
-
-##### 3. `resources/js/Components/Questions/MatchingPairs.jsx` `[BARU]`
-
-```jsx
-import React, { useState } from 'react';
-import { Link2, RotateCcw } from 'lucide-react';
-
-export default function MatchingPairs({
-    question,
-    value = null,
-    onChange,
-    disabled = false,
-}) {
-    const [selectedLeft, setSelectedLeft] = useState(null);
-    const leftItems = question.question_data?.left_items || [];
-    const rightItems = question.question_data?.right_items || [];
-    const pairs = value?.pairs || {};
-
-    const handleLeftClick = (leftId) => {
-        if (disabled) return;
-        setSelectedLeft(selectedLeft === leftId ? null : leftId);
-    };
-
-    const handleRightClick = (rightId) => {
-        if (disabled || !selectedLeft) return;
-
-        const nextPairs = { ...pairs };
-        Object.keys(nextPairs).forEach((k) => {
-            if (nextPairs[k] === rightId) {
-                delete nextPairs[k];
-            }
-        });
-        nextPairs[selectedLeft] = rightId;
-
-        onChange({ pairs: nextPairs });
-        setSelectedLeft(null);
-    };
-
-    const pairIndexForLeft = (leftId) => {
-        const idx = leftItems.findIndex((i) => i.id === leftId);
-        return pairs[leftId] ? idx + 1 : null;
-    };
-
-    const pairIndexForRight = (rightId) => {
-        const matchedLeftId = Object.keys(pairs).find((k) => pairs[k] === rightId);
-        if (!matchedLeftId) return null;
-        const idx = leftItems.findIndex((i) => i.id === matchedLeftId);
-        return idx >= 0 ? idx + 1 : null;
-    };
-
-    return (
-        <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
-                <span>Pilih satu kata di kolom kiri, lalu ketuk pasangannya di kolom kanan.</span>
-                {Object.keys(pairs).length > 0 && !disabled && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setSelectedLeft(null);
-                            onChange({ pairs: {} });
-                        }}
-                        className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface font-semibold text-ink"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Atur Ulang Pasangan</span>
-                    </button>
-                )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Kata / Ungkapan</p>
-                    {leftItems.map((item) => {
-                        const isActive = selectedLeft === item.id;
-                        const pairNum = pairIndexForLeft(item.id);
-
-                        return (
-                            <button
-                                key={item.id}
-                                type="button"
-                                disabled={disabled}
-                                onClick={() => handleLeftClick(item.id)}
-                                className={`w-full min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
-                                    isActive
-                                        ? 'bg-accent text-ink border-2 border-accent-border font-bold'
-                                        : pairNum
-                                        ? 'bg-surface-highlight border-brand text-ink font-semibold'
-                                        : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
-                                }`}
-                            >
-                                <span>{item.text}</span>
-                                {pairNum && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-brand text-white text-xs font-bold">
-                                        <Link2 className="w-3 h-3" aria-hidden="true" />
-                                        {pairNum}
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-
-                <div className="space-y-2.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Pasangan Arti</p>
-                    {rightItems.map((item) => {
-                        const pairNum = pairIndexForRight(item.id);
-                        return (
-                            <button
-                                key={item.id}
-                                type="button"
-                                disabled={disabled || !selectedLeft}
-                                onClick={() => handleRightClick(item.id)}
-                                className={`w-full min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
-                                    pairNum
-                                        ? 'bg-surface-highlight border-brand text-ink font-semibold'
-                                        : selectedLeft
-                                        ? 'bg-surface border-accent-border text-ink hover:bg-accent-tint'
-                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
-                                }`}
-                            >
-                                <span>{item.text}</span>
-                                {pairNum && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-brand text-white text-xs font-bold">
-                                        <Link2 className="w-3 h-3" aria-hidden="true" />
-                                        {pairNum}
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/Questions/MatchingPairs.jsx`**
-- **Fungsi & Tujuan:** Komponen soal **Mencocokkan Pasangan** berbasis ketuk dua langkah (*tap-to-pair*) yang mudah dioperasikan lewat sentuhan maupun keyboard tanpa *drag-and-drop* rumit.
-- **Penjelasan Kode:**
-  - `selectedLeft` menandai item kolom kiri yang aktif (`bg-accent text-ink`). Saat pengguna mengetuk pasangan di kolom kanan, `handleRightClick` mencegah duplikasi pemetaan ke `rightId` yang sama, memperbarui objek `pairs`, dan menampilkan nomor pasangan (`Link2`) pada kedua sisi.
-
-##### 4. `resources/js/Components/Questions/FillBlank.jsx` `[BARU]`
-
-```jsx
-import React from 'react';
-import { Check } from 'lucide-react';
-
-export default function FillBlank({
-    question,
-    value = null,
-    onChange,
-    disabled = false,
-}) {
-    const selectedChoiceId = value?.selected_choice || '';
-    const template = question.question_data?.template || '___';
-    const choices = question.question_data?.choices || [];
-    const selectedLabel = choices.find((c) => c.id === selectedChoiceId)?.label;
-    const parts = template.split('___');
-
-    return (
-        <div className="space-y-4">
-            <div className="p-4 rounded-[16px] bg-surface-soft border border-border-subtle text-base sm:text-lg font-semibold text-ink leading-relaxed">
-                {parts.map((part, idx) => (
-                    <React.Fragment key={idx}>
-                        <span>{part}</span>
-                        {idx < parts.length - 1 && (
-                            <span className="inline-flex items-center px-3 py-0.5 mx-1 rounded-[8px] border-2 border-dashed border-brand bg-surface text-brand font-bold min-w-[80px] justify-center">
-                                {selectedLabel || '......'}
-                            </span>
-                        )}
-                    </React.Fragment>
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={question.question_text}>
-                {choices.map((ch) => {
-                    const isSelected = selectedChoiceId === ch.id;
-                    return (
-                        <button
-                            key={ch.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            disabled={disabled}
-                            onClick={() => onChange({ selected_choice: ch.id })}
-                            className={`min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
-                                isSelected
-                                    ? 'bg-surface-highlight border-2 border-brand text-ink font-semibold'
-                                    : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
-                            }`}
-                        >
-                            <span>
-                                <strong className="mr-2">{ch.id}.</strong>
-                                {ch.label}
-                            </span>
-                            {isSelected && <Check className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />}
-                        </button>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/Questions/FillBlank.jsx`**
-- **Fungsi & Tujuan:** Komponen soal **Melengkapi Kalimat Rumpang** yang langsung menyisipkan label pilihan terpilih ke celah `___` secara visual.
-- **Penjelasan Kode:** `template.split('___')` membelah kalimat rumpang dan mengganti celah dengan kotak putus-putus berisi `selectedLabel` (atau `'......'` jika belum memilih), sementara opsi di bawah mengirim `{ selected_choice: ch.id }`.
-
----
-
-### Task 3.3: `LessonPlayer.jsx`, Flash `HandleInertiaRequests` & Mock Route Sementara `[BARU]` `[UBAH]` `[SEMENTARA / MOCK]`
+### Task 3.1: Mock Route `[SEMENTARA / MOCK]`, Flash `HandleInertiaRequests` & `LessonPlayer.jsx` `[BARU]` `[UBAH]`
 
 #### Tujuan dan Konsep
 
@@ -709,7 +44,216 @@ Agar tombol **Periksa Jawaban** dan **Selesaikan Pelajaran** dapat langsung dico
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `resources/js/Pages/Learner/LessonPlayer.jsx` `[BARU]`
+##### 1. `routes/web.php` `[SEMENTARA / MOCK]`
+
+Untuk menguji tampilan materi + seluruh 4 tipe soal + interaksi tombol **Periksa Jawaban** dan panel hasil di browser sebelum menyusun service dan controller backend, tambahkan sementara `use Illuminate\Http\Request;` dan `use Inertia\Inertia;` di bagian atas `routes/web.php`, lalu tambahkan 4 rute mock pelajaran di dalam grup `learner`:
+
+```php
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Learner\DictionaryController;
+use App\Http\Controllers\Learner\LearningPathController;
+use App\Http\Controllers\WelcomeController;
+// + TAMBAHKAN: sementara untuk mock LessonPlayer di Bagian A
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+```
+
+**Penjelasan Kode — Impor Sementara di `routes/web.php`**
+- **Fungsi & Tujuan:** Mengizinkan closure mock di `routes/web.php` membaca input HTTP `Request` dan merender `Learner/LessonPlayer` via `Inertia::render`.
+- **Penjelasan Kode:** Kedua impor ini bersifat sementara pada Bagian A dan akan dihapus kembali saat integrasi backend di Bagian B.
+
+Selanjutnya, di dalam grup `Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(...)`, tambahkan 4 rute mock berikut tepat di bawah rute `/kamus`:
+
+```php
+Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
+    Route::get('/', [LearningPathController::class, 'index'])->name('home');
+    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
+
+    // + TAMBAHKAN [SEMENTARA / MOCK]: render LessonPlayer dengan materi & 4 tipe soal dummy
+    Route::get('/lessons/{lesson}', function (Request $request, string $lesson) {
+        $submitted = $request->session()->get("mock_lesson_submitted.{$lesson}", []);
+
+        return Inertia::render('Learner/LessonPlayer', [
+            'lesson' => [
+                'id' => $lesson,
+                'title' => 'Kata Ganti Tunggal & Jamak Awal (Mock)',
+                'description' => 'Pratinjau visual komponen materi dan 4 bentuk soal.',
+                'objective' => 'Memahami kata ganti dasar Bahasa Pasan.',
+                'order_number' => 1,
+                'unit_title' => 'Identitas, Sapaan & Kata Tanya',
+                'unit_order' => 1,
+            ],
+            'attempt' => [
+                'id' => 'mock-attempt-1',
+                'attempt_number' => 1,
+                'attempt_type' => 'regular',
+                'remedial_assignment_id' => null,
+            ],
+            'activities' => [
+                [
+                    'id' => 'mock-act-1',
+                    'activity_type' => 'material',
+                    'title' => 'Mengenal Kata Ganti Dasar',
+                    'instruction' => 'Baca materi singkat dan kosakata kunci di bawah ini.',
+                    'order_number' => 1,
+                    'is_required' => true,
+                    'material' => [
+                        'id' => 'mock-mat-1',
+                        'content' => "Dalam Bahasa Pasan (Ratahan), kata ganti orang pertama tunggal adalah 'yaku' (saya) dan kata ganti orang kedua tunggal adalah 'kumu' (kamu).",
+                        'explanation' => 'Perhatikan pelafalan akhiran vokal pada tiap kata ganti.',
+                        'vocabularies' => [
+                            ['id' => 'mv1', 'pasan_word' => 'Yaku', 'indonesian_meaning' => 'Saya / Aku', 'category' => 'Pronomina'],
+                            ['id' => 'mv2', 'pasan_word' => 'Kumu', 'indonesian_meaning' => 'Kamu / Engkau', 'category' => 'Pronomina'],
+                        ],
+                        'examples' => [
+                            ['id' => 'me1', 'pasan_text' => 'Yaku i Budi.', 'indonesian_translation' => 'Saya adalah Budi.'],
+                        ],
+                    ],
+                    'questions' => [],
+                ],
+                [
+                    'id' => 'mock-act-2',
+                    'activity_type' => 'exercise',
+                    'title' => 'Latihan 4 Tipe Soal',
+                    'instruction' => 'Uji seluruh komponen soal lalu tekan Periksa Jawaban pada tiap soal.',
+                    'order_number' => 2,
+                    'is_required' => true,
+                    'material' => null,
+                    'questions' => [
+                        [
+                            'id' => 'mq1',
+                            'question_type' => 'multiple_choice',
+                            'question_text' => 'Apa arti kata Bahasa Pasan "yaku"?',
+                            'question_data' => [
+                                'options' => [
+                                    ['id' => 'A', 'label' => 'Kamu'],
+                                    ['id' => 'B', 'label' => 'Saya'],
+                                    ['id' => 'C', 'label' => 'Mereka'],
+                                ],
+                            ],
+                            'points' => 10,
+                            'order_number' => 1,
+                        ],
+                        [
+                            'id' => 'mq2',
+                            'question_type' => 'word_order',
+                            'question_text' => 'Susun kalimat Bahasa Pasan untuk "Saya pergi":',
+                            'question_data' => [
+                                'words' => [
+                                    ['id' => 'W1', 'text' => 'mange'],
+                                    ['id' => 'W2', 'text' => 'yaku'],
+                                    ['id' => 'W3', 'text' => 'kumu'],
+                                ],
+                            ],
+                            'points' => 10,
+                            'order_number' => 2,
+                        ],
+                        [
+                            'id' => 'mq3',
+                            'question_type' => 'matching',
+                            'question_text' => 'Cocokkan kata Bahasa Pasan berikut dengan artinya:',
+                            'question_data' => [
+                                'left_items' => [
+                                    ['id' => 'L1', 'text' => 'Yaku'],
+                                    ['id' => 'L2', 'text' => 'Kumu'],
+                                ],
+                                'right_items' => [
+                                    ['id' => 'R1', 'text' => 'Kamu'],
+                                    ['id' => 'R2', 'text' => 'Saya'],
+                                ],
+                            ],
+                            'points' => 10,
+                            'order_number' => 3,
+                        ],
+                        [
+                            'id' => 'mq4',
+                            'question_type' => 'fill_blank',
+                            'question_text' => 'Lengkapi kalimat perkenalan berikut:',
+                            'question_data' => [
+                                'template' => '___ i Budi.',
+                                'choices' => [
+                                    ['id' => 'A', 'label' => 'Yaku'],
+                                    ['id' => 'B', 'label' => 'Bale'],
+                                ],
+                            ],
+                            'points' => 10,
+                            'order_number' => 4,
+                        ],
+                    ],
+                ],
+            ],
+            'completed_activity_ids' => [],
+            'submitted_responses' => $submitted,
+            'mode' => 'regular',
+        ]);
+    })->name('lessons.show');
+
+    Route::post('/lessons/{lesson}/activities/{activity}/complete', fn () => back())
+        ->name('lessons.activities.complete');
+
+    Route::post('/lessons/{lesson}/responses', function (Request $request, string $lesson) {
+        $qId = (string) $request->input('question_id');
+        $submitted = $request->session()->get("mock_lesson_submitted.{$lesson}", []);
+        $submitted[$qId] = [
+            'question_id' => $qId,
+            'response_data' => $request->input('response_data', []),
+            'is_correct' => true,
+            'earned_points' => 10,
+        ];
+        $request->session()->put("mock_lesson_submitted.{$lesson}", $submitted);
+
+        return back()->with('lesson_feedback', [
+            'question_id' => $qId,
+            'is_correct' => true,
+            'earned_points' => 10,
+            'max_points' => 10,
+            'explanation' => 'Contoh umpan balik mock untuk memastikan tampilan panel feedback.',
+        ]);
+    })->name('lessons.responses.store');
+
+    Route::post('/lessons/{lesson}/finish', function (Request $request, string $lesson) {
+        $request->session()->forget("mock_lesson_submitted.{$lesson}");
+
+        return back()->with('lesson_result', [
+            'score' => 100,
+            'status' => 'passed',
+            'xp_awarded' => 0,
+            'new_badges' => [],
+            'review_items' => [
+                ['question_id' => 'mq1', 'question_text' => 'Apa arti kata Bahasa Pasan "yaku"?', 'is_correct' => true, 'earned_points' => 10, 'max_points' => 10, 'explanation' => '"Yaku" berarti Saya / Aku.'],
+            ],
+        ]);
+    })->name('lessons.finish');
+});
+```
+
+**Penjelasan Kode — Rute Mock Sementara `LessonPlayer` (`routes/web.php`)**
+- **Fungsi & Tujuan:** Memungkinkan seluruh alur `LessonPlayer` (kartu materi, keempat tipe soal, tombol **Periksa Jawaban**, badge `Tersimpan: Benar`, hingga layar skor akhir **Selesaikan Pelajaran**) diuji secara visual dan interaktif di browser sebelum menulis service dan controller backend.
+- **Penjelasan Kode:**
+  - Parameter `{lesson}` sementara bertipe `string` agar mengeklik simpul aktif Pelajaran 1.1 di `/learner` langsung membuka mock `LessonPlayer` tanpa terhalang *route model binding*.
+  - `session("mock_lesson_submitted.{$lesson}")` menyimpan status per soal yang sudah diklik **Periksa Jawaban** sehingga setelah tombol tersebut ditekan, input soal terkunci dan tombol di pojok kanan bawah berubah menjadi **Lanjut** untuk melangkah ke soal berikutnya hingga tombol **Selesaikan Pelajaran** pada langkah terakhir.
+##### 2. `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`
+
+Pastikan array `'flash'` pada metode `share()` di `app/Http/Middleware/HandleInertiaRequests.php` sudah membagikan `lesson_feedback` dan `lesson_result` (jika belum ada dari Modul 01, tambahkan sekarang agar fase Mock Browser Checkpoint dapat menampilkan umpan balik & hasil):
+
+```php
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                // + TAMBAHKAN: flash umpan balik per soal dan hasil akhir pelajaran
+                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
+                'lesson_result' => fn () => $request->session()->get('lesson_result'),
+            ],
+```
+
+**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php`**
+- **Fungsi & Tujuan:** Mengekspos sesi flash `lesson_feedback` dan `lesson_result` ke `usePage().props.flash` pada komponen `LessonPlayer.jsx`.
+- **Penjelasan Kode:** Pembungkusan `fn () => $request->session()->get(...)` membuat pengambilan flash bersifat *lazy* hanya ketika respons Inertia dikirim.
+
+##### 3. `resources/js/Pages/Learner/LessonPlayer.jsx` `[BARU]`
 
 ```jsx
 import React, { useMemo, useState } from 'react';
@@ -1200,215 +744,672 @@ export default function LessonPlayer({
   - `MaterialCard` menyusun **Kosakata Kunci** dan **Contoh Kalimat** dalam grid 2 kolom ringkas (`md:grid-cols-2`) agar muat pada satu layar tanpa perlu *scroll* panjang.
   - `hasAnswer(question, value)` memvalidasi jawaban tidak kosong di setiap tipe soal sebelum tombol **Periksa Jawaban** aktif; setelah soal terkirim, input dikunci (`disabled: submitting || isSubmitted`) dan tombol berubah menjadi **Lanjut** atau **Selesaikan Pelajaran**.
 
-##### 2. `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`
+---
 
-Pastikan array `'flash'` pada metode `share()` di `app/Http/Middleware/HandleInertiaRequests.php` sudah membagikan `lesson_feedback` dan `lesson_result` (jika belum ada dari Modul 01, tambahkan sekarang agar fase Mock Browser Checkpoint dapat menampilkan umpan balik & hasil):
+### Task 3.2: `FocusLayout` & `QuestionSummary` `[BARU]`
 
-```php
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
-                // + TAMBAHKAN: flash umpan balik per soal dan hasil akhir pelajaran
-                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
-                'lesson_result' => fn () => $request->session()->get('lesson_result'),
-            ],
+#### Tujuan dan Konsep
+
+1. **`FocusLayout.jsx`:** Layout khusus sesi belajar dan kuis bebas distraksi (tanpa sidebar maupun *bottom navigation*). Hanya menampilkan tombol tutup (`X`) menuju `closeHref`, bilah progres `ProgressBar`, label langkah di sisi kanan, serta area konten terpusat (`max-w-[960px]`). Layout ini juga sudah mendukung prop `isPreview` untuk Mode Pratinjau Admin di Increment 3.
+2. **`QuestionSummary.jsx`:** Komponen tampilan ringkasan terstruktur untuk seluruh 4 jenis soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`) beserta visualisasi kunci jawabannya yang akan dipakai ulang pada Modul Admin (Increment 3).
+
+#### Berkas yang Dibuat
+
+- `resources/js/Layouts/FocusLayout.jsx` `[BARU]`
+- `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
+
+#### Langkah dan Kode Lengkap
+
+##### 1. `resources/js/Layouts/FocusLayout.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { Link } from '@inertiajs/react';
+import { X, Eye } from 'lucide-react';
+import ProgressBar from '../Components/UI/ProgressBar';
+
+export default function FocusLayout({
+    children,
+    closeHref = '/learner',
+    progressValue = 0,
+    progressMax = 100,
+    progressTone = 'success',
+    progressLabel = '',
+    isPreview = false,
+}) {
+    return (
+        <div className="min-h-screen bg-canvas text-ink flex flex-col">
+            {isPreview && (
+                <div
+                    role="region"
+                    aria-label="Mode Pratinjau"
+                    className="sticky top-0 z-30 bg-accent-tint border-b-2 border-accent-border px-4 py-2"
+                >
+                    <div className="max-w-[960px] mx-auto flex items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
+                            <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            Mode Pratinjau: progres tidak disimpan
+                        </span>
+                        <Link
+                            href="/preview"
+                            className="inline-flex items-center min-h-11 px-3 rounded-[12px] bg-surface border border-accent-border text-xs font-bold text-ink"
+                        >
+                            Kembali ke Pratinjau
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            <header className="sticky top-0 z-20 bg-surface border-b border-border-subtle shadow-focal">
+                <div className="max-w-[960px] mx-auto px-4 py-2.5 flex items-center gap-3 sm:gap-4">
+                    <Link
+                        href={closeHref}
+                        aria-label="Tutup sesi belajar"
+                        className="inline-flex items-center justify-center w-11 h-11 rounded-[12px] border border-border-control bg-surface text-ink hover:bg-surface-soft shrink-0"
+                    >
+                        <X className="w-5 h-5" aria-hidden="true" />
+                    </Link>
+
+                    <div className="flex-1 min-w-0">
+                        <ProgressBar
+                            value={progressValue}
+                            max={progressMax}
+                            tone={progressTone}
+                            label={progressLabel || 'Progres sesi'}
+                        />
+                    </div>
+
+                    {progressLabel && (
+                        <span className="text-xs sm:text-sm font-bold text-ink-soft whitespace-nowrap shrink-0">
+                            {progressLabel}
+                        </span>
+                    )}
+                </div>
+            </header>
+
+            <main className="flex-1 w-full max-w-[960px] mx-auto px-4 py-4 sm:py-5">
+                {children}
+            </main>
+        </div>
+    );
+}
 ```
 
-**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php`**
-- **Fungsi & Tujuan:** Mengekspos sesi flash `lesson_feedback` dan `lesson_result` ke `usePage().props.flash` pada komponen `LessonPlayer.jsx`.
-- **Penjelasan Kode:** Pembungkusan `fn () => $request->session()->get(...)` membuat pengambilan flash bersifat *lazy* hanya ketika respons Inertia dikirim.
-
-##### 3. `routes/web.php` `[SEMENTARA / MOCK]`
-
-Untuk menguji tampilan materi + seluruh 4 tipe soal + interaksi tombol **Periksa Jawaban** dan panel hasil di browser sebelum menyusun service dan controller backend, tambahkan sementara `use Illuminate\Http\Request;` dan `use Inertia\Inertia;` di bagian atas `routes/web.php`, lalu tambahkan 4 rute mock pelajaran di dalam grup `learner`:
-
-```php
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\Learner\DictionaryController;
-use App\Http\Controllers\Learner\LearningPathController;
-use App\Http\Controllers\WelcomeController;
-// + TAMBAHKAN: sementara untuk mock LessonPlayer di Bagian A
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
-```
-
-**Penjelasan Kode — Impor Sementara di `routes/web.php`**
-- **Fungsi & Tujuan:** Mengizinkan closure mock di `routes/web.php` membaca input HTTP `Request` dan merender `Learner/LessonPlayer` via `Inertia::render`.
-- **Penjelasan Kode:** Kedua impor ini bersifat sementara pada Bagian A dan akan dihapus kembali saat integrasi backend di Bagian B.
-
-Selanjutnya, di dalam grup `Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(...)`, tambahkan 4 rute mock berikut tepat di bawah rute `/kamus`:
-
-```php
-Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
-    Route::get('/', [LearningPathController::class, 'index'])->name('home');
-    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
-
-    // + TAMBAHKAN [SEMENTARA / MOCK]: render LessonPlayer dengan materi & 4 tipe soal dummy
-    Route::get('/lessons/{lesson}', function (Request $request, string $lesson) {
-        $submitted = $request->session()->get("mock_lesson_submitted.{$lesson}", []);
-
-        return Inertia::render('Learner/LessonPlayer', [
-            'lesson' => [
-                'id' => $lesson,
-                'title' => 'Kata Ganti Tunggal & Jamak Awal (Mock)',
-                'description' => 'Pratinjau visual komponen materi dan 4 bentuk soal.',
-                'objective' => 'Memahami kata ganti dasar Bahasa Pasan.',
-                'order_number' => 1,
-                'unit_title' => 'Identitas, Sapaan & Kata Tanya',
-                'unit_order' => 1,
-            ],
-            'attempt' => [
-                'id' => 'mock-attempt-1',
-                'attempt_number' => 1,
-                'attempt_type' => 'regular',
-                'remedial_assignment_id' => null,
-            ],
-            'activities' => [
-                [
-                    'id' => 'mock-act-1',
-                    'activity_type' => 'material',
-                    'title' => 'Mengenal Kata Ganti Dasar',
-                    'instruction' => 'Baca materi singkat dan kosakata kunci di bawah ini.',
-                    'order_number' => 1,
-                    'is_required' => true,
-                    'material' => [
-                        'id' => 'mock-mat-1',
-                        'content' => "Dalam Bahasa Pasan (Ratahan), kata ganti orang pertama tunggal adalah 'yaku' (saya) dan kata ganti orang kedua tunggal adalah 'kumu' (kamu).",
-                        'explanation' => 'Perhatikan pelafalan akhiran vokal pada tiap kata ganti.',
-                        'vocabularies' => [
-                            ['id' => 'mv1', 'pasan_word' => 'Yaku', 'indonesian_meaning' => 'Saya / Aku', 'category' => 'Pronomina'],
-                            ['id' => 'mv2', 'pasan_word' => 'Kumu', 'indonesian_meaning' => 'Kamu / Engkau', 'category' => 'Pronomina'],
-                        ],
-                        'examples' => [
-                            ['id' => 'me1', 'pasan_text' => 'Yaku i Budi.', 'indonesian_translation' => 'Saya adalah Budi.'],
-                        ],
-                    ],
-                    'questions' => [],
-                ],
-                [
-                    'id' => 'mock-act-2',
-                    'activity_type' => 'exercise',
-                    'title' => 'Latihan 4 Tipe Soal',
-                    'instruction' => 'Uji seluruh komponen soal lalu tekan Periksa Jawaban pada tiap soal.',
-                    'order_number' => 2,
-                    'is_required' => true,
-                    'material' => null,
-                    'questions' => [
-                        [
-                            'id' => 'mq1',
-                            'question_type' => 'multiple_choice',
-                            'question_text' => 'Apa arti kata Bahasa Pasan "yaku"?',
-                            'question_data' => [
-                                'options' => [
-                                    ['id' => 'A', 'label' => 'Kamu'],
-                                    ['id' => 'B', 'label' => 'Saya'],
-                                    ['id' => 'C', 'label' => 'Mereka'],
-                                ],
-                            ],
-                            'points' => 10,
-                            'order_number' => 1,
-                        ],
-                        [
-                            'id' => 'mq2',
-                            'question_type' => 'word_order',
-                            'question_text' => 'Susun kalimat Bahasa Pasan untuk "Saya pergi":',
-                            'question_data' => [
-                                'words' => [
-                                    ['id' => 'W1', 'text' => 'mange'],
-                                    ['id' => 'W2', 'text' => 'yaku'],
-                                    ['id' => 'W3', 'text' => 'kumu'],
-                                ],
-                            ],
-                            'points' => 10,
-                            'order_number' => 2,
-                        ],
-                        [
-                            'id' => 'mq3',
-                            'question_type' => 'matching',
-                            'question_text' => 'Cocokkan kata Bahasa Pasan berikut dengan artinya:',
-                            'question_data' => [
-                                'left_items' => [
-                                    ['id' => 'L1', 'text' => 'Yaku'],
-                                    ['id' => 'L2', 'text' => 'Kumu'],
-                                ],
-                                'right_items' => [
-                                    ['id' => 'R1', 'text' => 'Kamu'],
-                                    ['id' => 'R2', 'text' => 'Saya'],
-                                ],
-                            ],
-                            'points' => 10,
-                            'order_number' => 3,
-                        ],
-                        [
-                            'id' => 'mq4',
-                            'question_type' => 'fill_blank',
-                            'question_text' => 'Lengkapi kalimat perkenalan berikut:',
-                            'question_data' => [
-                                'template' => '___ i Budi.',
-                                'choices' => [
-                                    ['id' => 'A', 'label' => 'Yaku'],
-                                    ['id' => 'B', 'label' => 'Bale'],
-                                ],
-                            ],
-                            'points' => 10,
-                            'order_number' => 4,
-                        ],
-                    ],
-                ],
-            ],
-            'completed_activity_ids' => [],
-            'submitted_responses' => $submitted,
-            'mode' => 'regular',
-        ]);
-    })->name('lessons.show');
-
-    Route::post('/lessons/{lesson}/activities/{activity}/complete', fn () => back())
-        ->name('lessons.activities.complete');
-
-    Route::post('/lessons/{lesson}/responses', function (Request $request, string $lesson) {
-        $qId = (string) $request->input('question_id');
-        $submitted = $request->session()->get("mock_lesson_submitted.{$lesson}", []);
-        $submitted[$qId] = [
-            'question_id' => $qId,
-            'response_data' => $request->input('response_data', []),
-            'is_correct' => true,
-            'earned_points' => 10,
-        ];
-        $request->session()->put("mock_lesson_submitted.{$lesson}", $submitted);
-
-        return back()->with('lesson_feedback', [
-            'question_id' => $qId,
-            'is_correct' => true,
-            'earned_points' => 10,
-            'max_points' => 10,
-            'explanation' => 'Contoh umpan balik mock untuk memastikan tampilan panel feedback.',
-        ]);
-    })->name('lessons.responses.store');
-
-    Route::post('/lessons/{lesson}/finish', function (Request $request, string $lesson) {
-        $request->session()->forget("mock_lesson_submitted.{$lesson}");
-
-        return back()->with('lesson_result', [
-            'score' => 100,
-            'status' => 'passed',
-            'xp_awarded' => 0,
-            'new_badges' => [],
-            'review_items' => [
-                ['question_id' => 'mq1', 'question_text' => 'Apa arti kata Bahasa Pasan "yaku"?', 'is_correct' => true, 'earned_points' => 10, 'max_points' => 10, 'explanation' => '"Yaku" berarti Saya / Aku.'],
-            ],
-        ]);
-    })->name('lessons.finish');
-});
-```
-
-**Penjelasan Kode — Rute Mock Sementara `LessonPlayer` (`routes/web.php`)**
-- **Fungsi & Tujuan:** Memungkinkan seluruh alur `LessonPlayer` (kartu materi, keempat tipe soal, tombol **Periksa Jawaban**, badge `Tersimpan: Benar`, hingga layar skor akhir **Selesaikan Pelajaran**) diuji secara visual dan interaktif di browser sebelum menulis service dan controller backend.
+**Penjelasan Kode — `resources/js/Layouts/FocusLayout.jsx`**
+- **Fungsi & Tujuan:** Menyediakan wadah belajar bebas distraksi untuk `LessonPlayer` (dan `QuizPlayer` di Modul 04) dengan header lengket berisi tombol keluar, bilah progres, dan indikator langkah.
 - **Penjelasan Kode:**
-  - Parameter `{lesson}` sementara bertipe `string` agar mengeklik simpul aktif Pelajaran 1.1 di `/learner` langsung membuka mock `LessonPlayer` tanpa terhalang *route model binding*.
-  - `session("mock_lesson_submitted.{$lesson}")` menyimpan status per soal yang sudah diklik **Periksa Jawaban** sehingga setelah tombol tersebut ditekan, input soal terkunci dan tombol di pojok kanan bawah berubah menjadi **Lanjut** untuk melangkah ke soal berikutnya hingga tombol **Selesaikan Pelajaran** pada langkah terakhir.
+  - Tombol tutup (`Link` ke `closeHref`) berukuran `44×44px` (`w-11 h-11`) dengan `aria-label="Tutup sesi belajar"`.
+  - Meneruskan `progressValue`, `progressMax`, dan `progressTone` (`'success'` untuk sesi reguler, `'accent'` untuk sesi remedial) ke komponen `ProgressBar` dari Modul 02.
+
+##### 2. `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
+
+const QUESTION_TYPE_LABELS = {
+    multiple_choice: 'Pilihan Ganda',
+    word_order: 'Susun Kata',
+    matching: 'Mencocokkan Pasangan',
+    fill_blank: 'Melengkapi Kalimat Rumpang',
+};
+
+export function questionTypeLabel(type) {
+    return QUESTION_TYPE_LABELS[type] ?? type;
+}
+
+export default function QuestionSummary({ question }) {
+    const qType = question.question_type;
+    const qData = question.question_data || {};
+    const aKey = question.answer_key || {};
+
+    if (qType === 'multiple_choice') {
+        const correctId = aKey.correct_option;
+        const options = qData.options || [];
+
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {options.map((opt) => {
+                    const isCorrect = opt.id === correctId;
+                    return (
+                        <div
+                            key={opt.id}
+                            className={`px-3 py-2 rounded-[10px] border text-sm flex items-center justify-between gap-2 ${
+                                isCorrect
+                                    ? 'bg-success-tint border-success text-ink font-semibold'
+                                    : 'bg-surface border-border-subtle text-ink-soft'
+                            }`}
+                        >
+                            <span>
+                                <strong className="mr-1.5">{opt.id}.</strong>
+                                {opt.label}
+                            </span>
+                            {isCorrect && <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    if (qType === 'word_order') {
+        const words = qData.words || [];
+        const wordMap = Object.fromEntries(words.map((w) => [w.id, w.text]));
+        const correctOrder = aKey.correct_order || [];
+
+        return (
+            <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                    {words.map((w) => {
+                        const isUsed = correctOrder.includes(w.id);
+                        return (
+                            <span
+                                key={w.id}
+                                className={`px-2.5 py-1 rounded-[8px] border text-xs ${
+                                    isUsed
+                                        ? 'bg-surface border-border-control text-ink font-semibold'
+                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
+                                }`}
+                            >
+                                {w.text}
+                            </span>
+                        );
+                    })}
+                </div>
+                {correctOrder.length > 0 && (
+                    <div className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex items-center justify-between gap-2 text-ink">
+                        <span>
+                            <strong>Kunci urutan:</strong>{' '}
+                            {correctOrder.map((id) => wordMap[id] || id).join(' ')}
+                        </span>
+                        <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (qType === 'matching') {
+        const leftItems = qData.left_items || [];
+        const rightMap = Object.fromEntries((qData.right_items || []).map((r) => [r.id, r.text]));
+        const pairs = aKey.pairs || {};
+
+        return (
+            <div className="space-y-1.5">
+                {leftItems.map((left) => {
+                    const rightId = pairs[left.id];
+                    return (
+                        <div
+                            key={left.id}
+                            className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex flex-wrap items-center justify-between gap-2 text-ink"
+                        >
+                            <span className="font-semibold">{left.text}</span>
+                            <span className="text-xs font-bold text-success">
+                                Pasangan: {rightMap[rightId] || rightId || '-'}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    if (qType === 'fill_blank') {
+        const correctChoiceId = aKey.correct_choice;
+        const choices = qData.choices || [];
+
+        return (
+            <div className="space-y-2">
+                <p className="px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-sm text-ink font-medium">
+                    Kalimat: {qData.template || '___'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    {choices.map((ch) => {
+                        const isCorrect = ch.id === correctChoiceId;
+                        return (
+                            <span
+                                key={ch.id}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs ${
+                                    isCorrect
+                                        ? 'bg-success-tint border-success text-ink font-bold'
+                                        : 'bg-surface border-border-subtle text-ink-soft'
+                                }`}
+                            >
+                                <span>
+                                    {ch.id}. {ch.label}
+                                </span>
+                                {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />}
+                            </span>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    return null;
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/QuestionSummary.jsx`**
+- **Fungsi & Tujuan:** Merender pratinjau ringkasan empat tipe soal beserta indikator kunci jawaban (dipakai di panel Admin pada Increment 3; tidak pernah dipakai di sisi Pelajar).
+- **Penjelasan Kode:** Mengekspor helper `questionTypeLabel(type)` serta komponen `QuestionSummary` yang bercabang seragam untuk `multiple_choice`, `word_order`, `matching`, dan `fill_blank`.
+
+---
+
+### Task 3.3: Empat Komponen Soal Interaktif (`Components/Questions/*`) `[BARU]`
+
+#### Tujuan dan Konsep
+
+PASANKU mendukung tepat **4 jenis soal terstruktur** (`QuestionType`), masing-masing memiliki bentuk `question_data` (yang dikirim ke browser Pelajar) dan `response_data` (yang dikirim balik ke server saat submit):
+
+| Komponen | `question_type` | Struktur `question_data` | Struktur `value` (`response_data`) |
+| --- | --- | --- | --- |
+| `MultipleChoice.jsx` | `multiple_choice` | `{ options: [{ id, label }] }` | `{ selected_option: "A" }` |
+| `WordOrder.jsx` | `word_order` | `{ words: [{ id, text }] }` | `{ ordered_words: ["W2", "W1"] }` |
+| `MatchingPairs.jsx` | `matching` | `{ left_items: [{ id, text }], right_items: [{ id, text }] }` | `{ pairs: { L1: "R2", ... } }` |
+| `FillBlank.jsx` | `fill_blank` | `{ template: "... ___ ...", choices: [{ id, label }] }` | `{ selected_choice: "B" }` |
+
+#### Berkas yang Dibuat
+
+- `resources/js/Components/Questions/MultipleChoice.jsx` `[BARU]`
+- `resources/js/Components/Questions/WordOrder.jsx` `[BARU]`
+- `resources/js/Components/Questions/MatchingPairs.jsx` `[BARU]`
+- `resources/js/Components/Questions/FillBlank.jsx` `[BARU]`
+
+#### Langkah dan Kode Lengkap
+
+##### 1. `resources/js/Components/Questions/MultipleChoice.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { Check } from 'lucide-react';
+
+export default function MultipleChoice({
+    question,
+    value = null,
+    onChange,
+    disabled = false,
+}) {
+    const selectedOption = value?.selected_option || '';
+    const options = question.question_data?.options || [];
+
+    return (
+        <div className="space-y-3" role="radiogroup" aria-label={question.question_text}>
+            {options.map((opt) => {
+                const isSelected = selectedOption === opt.id;
+                return (
+                    <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={disabled}
+                        onClick={() => onChange({ selected_option: opt.id })}
+                        className={`w-full min-h-12 px-4 py-3 rounded-[12px] border text-left flex items-center justify-between gap-3 transition-colors ${
+                            isSelected
+                                ? 'bg-surface-highlight border-2 border-brand text-ink font-semibold'
+                                : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
+                        }`}
+                    >
+                        <div className="flex items-center gap-3">
+                            <span
+                                className={`w-8 h-8 rounded-[8px] flex items-center justify-center text-sm font-bold shrink-0 ${
+                                    isSelected
+                                        ? 'bg-brand text-white'
+                                        : 'bg-surface-soft text-ink border border-border-subtle'
+                                }`}
+                            >
+                                {opt.id}
+                            </span>
+                            <span className="text-[15px]">{opt.label}</span>
+                        </div>
+                        {isSelected && <Check className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/Questions/MultipleChoice.jsx`**
+- **Fungsi & Tujuan:** Komponen soal Pilihan Ganda untuk terjemahan Bahasa Pasan ↔ Bahasa Indonesia maupun pemahaman konsep.
+- **Penjelasan Kode:** Merender daftar opsi dalam `role="radiogroup"` dengan masing-masing tombol memakai `role="radio"` dan `aria-checked`, tinggi minimum `48px` (`min-h-12`), serta memanggil `onChange({ selected_option: opt.id })` saat diklik.
+
+##### 2. `resources/js/Components/Questions/WordOrder.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { RotateCcw, X } from 'lucide-react';
+
+export default function WordOrder({
+    question,
+    value = null,
+    onChange,
+    disabled = false,
+}) {
+    const words = question.question_data?.words || [];
+    const orderedIds = Array.isArray(value?.ordered_words) ? value.ordered_words : [];
+    const wordMap = Object.fromEntries(words.map((w) => [w.id, w]));
+
+    const emitOrder = (nextOrder) => {
+        onChange(nextOrder.length > 0 ? { ordered_words: nextOrder } : null);
+    };
+
+    const handleAddWord = (wordId) => {
+        if (disabled || orderedIds.includes(wordId)) return;
+        emitOrder([...orderedIds, wordId]);
+    };
+
+    const handleRemoveWord = (wordId) => {
+        if (disabled) return;
+        emitOrder(orderedIds.filter((id) => id !== wordId));
+    };
+
+    const handleReset = () => {
+        if (disabled) return;
+        onChange(null);
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                        Susunan Jawaban
+                    </span>
+                    {orderedIds.length > 0 && (
+                        <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={handleReset}
+                            className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface text-xs font-bold text-ink-soft hover:text-ink disabled:opacity-40"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Atur Ulang</span>
+                        </button>
+                    )}
+                </div>
+
+                <div
+                    role="region"
+                    aria-label="Area susunan jawaban"
+                    className="min-h-[68px] p-3.5 rounded-[16px] border-2 border-dashed border-border-control bg-surface-soft flex flex-wrap items-center gap-2"
+                >
+                    {orderedIds.length === 0 ? (
+                        <span className="text-sm text-ink-soft">
+                            Pilih balok kata di bawah secara berurutan untuk menyusun jawaban.
+                        </span>
+                    ) : (
+                        orderedIds.map((wordId, idx) => {
+                            const word = wordMap[wordId];
+                            if (!word) return null;
+                            return (
+                                <button
+                                    key={wordId}
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => handleRemoveWord(wordId)}
+                                    aria-label={`Hapus kata ${word.text} dari posisi ${idx + 1}`}
+                                    className="inline-flex items-center gap-2 min-h-11 px-3.5 py-2 rounded-[12px] border-2 border-brand bg-surface-highlight text-sm font-bold text-ink hover:bg-brand-tint disabled:opacity-60"
+                                >
+                                    <span className="w-5 h-5 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                        {idx + 1}
+                                    </span>
+                                    <span>{word.text}</span>
+                                    <X className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                                </button>
+                            );
+                        })
+                    )}
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <span className="block text-xs font-bold uppercase tracking-wider text-ink-soft">
+                    Bank Balok Kata
+                </span>
+                <div className="flex flex-wrap gap-2.5" role="group" aria-label={question.question_text}>
+                    {words.map((word) => {
+                        const isUsed = orderedIds.includes(word.id);
+                        return (
+                            <button
+                                key={word.id}
+                                type="button"
+                                disabled={disabled || isUsed}
+                                aria-pressed={isUsed}
+                                onClick={() => handleAddWord(word.id)}
+                                className={`min-h-11 px-4 py-2 rounded-[12px] border text-sm font-bold transition-colors ${
+                                    isUsed
+                                        ? 'border-dashed border-border-control bg-surface-soft text-ink-soft opacity-45 cursor-not-allowed'
+                                        : 'border-border-control border-b-[3px] bg-surface text-ink hover:bg-surface-highlight active:translate-y-0.5'
+                                }`}
+                            >
+                                {word.text}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/Questions/WordOrder.jsx`**
+- **Fungsi & Tujuan:** Komponen soal **Susun Kata** (*tap-to-assemble* ala Duolingo) yang menyusun balok kata ke area jawaban dan mendukung pengecoh (*distractor*) tanpa harus menggunakan seluruh balok.
+- **Penjelasan Kode:**
+  - `orderedIds` menyimpan urutan ID kata yang telah dipilih (`value.ordered_words`). Mengetuk balok di **Bank Balok Kata** memanggil `handleAddWord`, mengetuk chip di **Susunan Jawaban** menghapusnya lewat `handleRemoveWord`, dan `Atur Ulang` mengembalikan `null` sehingga tombol *Periksa Jawaban* ikut nonaktif.
+
+##### 3. `resources/js/Components/Questions/MatchingPairs.jsx` `[BARU]`
+
+```jsx
+import React, { useState } from 'react';
+import { Link2, RotateCcw } from 'lucide-react';
+
+export default function MatchingPairs({
+    question,
+    value = null,
+    onChange,
+    disabled = false,
+}) {
+    const [selectedLeft, setSelectedLeft] = useState(null);
+    const leftItems = question.question_data?.left_items || [];
+    const rightItems = question.question_data?.right_items || [];
+    const pairs = value?.pairs || {};
+
+    const handleLeftClick = (leftId) => {
+        if (disabled) return;
+        setSelectedLeft(selectedLeft === leftId ? null : leftId);
+    };
+
+    const handleRightClick = (rightId) => {
+        if (disabled || !selectedLeft) return;
+
+        const nextPairs = { ...pairs };
+        Object.keys(nextPairs).forEach((k) => {
+            if (nextPairs[k] === rightId) {
+                delete nextPairs[k];
+            }
+        });
+        nextPairs[selectedLeft] = rightId;
+
+        onChange({ pairs: nextPairs });
+        setSelectedLeft(null);
+    };
+
+    const pairIndexForLeft = (leftId) => {
+        const idx = leftItems.findIndex((i) => i.id === leftId);
+        return pairs[leftId] ? idx + 1 : null;
+    };
+
+    const pairIndexForRight = (rightId) => {
+        const matchedLeftId = Object.keys(pairs).find((k) => pairs[k] === rightId);
+        if (!matchedLeftId) return null;
+        const idx = leftItems.findIndex((i) => i.id === matchedLeftId);
+        return idx >= 0 ? idx + 1 : null;
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
+                <span>Pilih satu kata di kolom kiri, lalu ketuk pasangannya di kolom kanan.</span>
+                {Object.keys(pairs).length > 0 && !disabled && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setSelectedLeft(null);
+                            onChange({ pairs: {} });
+                        }}
+                        className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface font-semibold text-ink"
+                    >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Atur Ulang Pasangan</span>
+                    </button>
+                )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Kata / Ungkapan</p>
+                    {leftItems.map((item) => {
+                        const isActive = selectedLeft === item.id;
+                        const pairNum = pairIndexForLeft(item.id);
+
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => handleLeftClick(item.id)}
+                                className={`w-full min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
+                                    isActive
+                                        ? 'bg-accent text-ink border-2 border-accent-border font-bold'
+                                        : pairNum
+                                        ? 'bg-surface-highlight border-brand text-ink font-semibold'
+                                        : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
+                                }`}
+                            >
+                                <span>{item.text}</span>
+                                {pairNum && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-brand text-white text-xs font-bold">
+                                        <Link2 className="w-3 h-3" aria-hidden="true" />
+                                        {pairNum}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Pasangan Arti</p>
+                    {rightItems.map((item) => {
+                        const pairNum = pairIndexForRight(item.id);
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                disabled={disabled || !selectedLeft}
+                                onClick={() => handleRightClick(item.id)}
+                                className={`w-full min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
+                                    pairNum
+                                        ? 'bg-surface-highlight border-brand text-ink font-semibold'
+                                        : selectedLeft
+                                        ? 'bg-surface border-accent-border text-ink hover:bg-accent-tint'
+                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
+                                }`}
+                            >
+                                <span>{item.text}</span>
+                                {pairNum && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-brand text-white text-xs font-bold">
+                                        <Link2 className="w-3 h-3" aria-hidden="true" />
+                                        {pairNum}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/Questions/MatchingPairs.jsx`**
+- **Fungsi & Tujuan:** Komponen soal **Mencocokkan Pasangan** berbasis ketuk dua langkah (*tap-to-pair*) yang mudah dioperasikan lewat sentuhan maupun keyboard tanpa *drag-and-drop* rumit.
+- **Penjelasan Kode:**
+  - `selectedLeft` menandai item kolom kiri yang aktif (`bg-accent text-ink`). Saat pengguna mengetuk pasangan di kolom kanan, `handleRightClick` mencegah duplikasi pemetaan ke `rightId` yang sama, memperbarui objek `pairs`, dan menampilkan nomor pasangan (`Link2`) pada kedua sisi.
+
+##### 4. `resources/js/Components/Questions/FillBlank.jsx` `[BARU]`
+
+```jsx
+import React from 'react';
+import { Check } from 'lucide-react';
+
+export default function FillBlank({
+    question,
+    value = null,
+    onChange,
+    disabled = false,
+}) {
+    const selectedChoiceId = value?.selected_choice || '';
+    const template = question.question_data?.template || '___';
+    const choices = question.question_data?.choices || [];
+    const selectedLabel = choices.find((c) => c.id === selectedChoiceId)?.label;
+    const parts = template.split('___');
+
+    return (
+        <div className="space-y-4">
+            <div className="p-4 rounded-[16px] bg-surface-soft border border-border-subtle text-base sm:text-lg font-semibold text-ink leading-relaxed">
+                {parts.map((part, idx) => (
+                    <React.Fragment key={idx}>
+                        <span>{part}</span>
+                        {idx < parts.length - 1 && (
+                            <span className="inline-flex items-center px-3 py-0.5 mx-1 rounded-[8px] border-2 border-dashed border-brand bg-surface text-brand font-bold min-w-[80px] justify-center">
+                                {selectedLabel || '......'}
+                            </span>
+                        )}
+                    </React.Fragment>
+                ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={question.question_text}>
+                {choices.map((ch) => {
+                    const isSelected = selectedChoiceId === ch.id;
+                    return (
+                        <button
+                            key={ch.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            disabled={disabled}
+                            onClick={() => onChange({ selected_choice: ch.id })}
+                            className={`min-h-12 px-4 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 ${
+                                isSelected
+                                    ? 'bg-surface-highlight border-2 border-brand text-ink font-semibold'
+                                    : 'bg-surface border-border-control text-ink hover:bg-surface-soft'
+                            }`}
+                        >
+                            <span>
+                                <strong className="mr-2">{ch.id}.</strong>
+                                {ch.label}
+                            </span>
+                            {isSelected && <Check className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/Questions/FillBlank.jsx`**
+- **Fungsi & Tujuan:** Komponen soal **Melengkapi Kalimat Rumpang** yang langsung menyisipkan label pilihan terpilih ke celah `___` secara visual.
+- **Penjelasan Kode:** `template.split('___')` membelah kalimat rumpang dan mengganti celah dengan kotak putus-putus berisi `selectedLabel` (atau `'......'` jika belum memilih), sementara opsi di bawah mengirim `{ selected_choice: ch.id }`.
 
 #### Checkpoint Visual Browser (Bagian A)
 
@@ -1445,7 +1446,281 @@ Uji di browser (`http://127.0.0.1:8000/learner`):
 
 ## Bagian B — Backend Nyata & Integrasi
 
-### Task 3.4: `ScoringService` & `LearningService` (v1) `[BARU]`
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
+
+### Task 3.4: Integrasi `routes/web.php` & `LessonController` `[UBAH → INTEGRASI BACKEND]` `[BARU]`
+
+#### Tujuan dan Konsep
+
+`LessonController` adalah titik paling kritis untuk **Aturan Domain #1 (Kunci jawaban tidak pernah ke browser)**:
+1. Mengembalikan `404` apabila `$lesson->status !== ContentStatus::Published`.
+2. Mengembalikan `403` apabila `! $this->accessControlService->isLessonUnlocked($profile, $lesson)` pada mode reguler.
+3. Saat *eager-loading* soal latihan (`activities.questions`), **wajib memakai proyeksi kolom eksplisit** `['id', 'activity_id', 'question_type', 'question_text', 'question_data', 'points', 'order_number']` — **TANPA** kolom `explanation` dan **DILARANG** memuat relasi `answerKey`.
+4. Memvalidasi UUID kepemilikan `attempt_id` terhadap `$profile->id` dan `$lesson->id` pada setiap endpoint POST (`completeActivity`, `storeResponse`, `finish`) guna mencegah manipulasi antar-akun atau antar-pelajaran.
+
+#### Berkas yang Dibuat atau Diubah
+
+- `app/Http/Controllers/Learner/LessonController.php` `[BARU]`
+- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+
+#### Langkah dan Kode Lengkap
+
+##### 1. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+
+Hapus impor sementara `Illuminate\Http\Request` dan `Inertia\Inertia` pada `routes/web.php`, lalu tambahkan impor `LessonController`:
+
+```php
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Learner\DictionaryController;
+use App\Http\Controllers\Learner\LearningPathController;
+// + TAMBAHKAN: controller pemutar pelajaran Learner
+use App\Http\Controllers\Learner\LessonController;
+use App\Http\Controllers\WelcomeController;
+use Illuminate\Support\Facades\Route;
+```
+
+**Penjelasan Kode — Impor `LessonController` di `routes/web.php`**
+- **Fungsi & Tujuan:** Mendaftarkan namespace `LessonController` dan menghapus impor mock sementara dari Bagian A.
+- **Penjelasan Kode:** Menjaga `routes/web.php` tetap bersih hanya berisi controller nyata.
+
+Selanjutnya, di dalam grup `learner`, ganti keempat closure mock pelajaran dengan rute `LessonController`:
+
+```php
+Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
+    Route::get('/', [LearningPathController::class, 'index'])->name('home');
+    // ~ UBAH [UBAH -> INTEGRASI BACKEND]: sambungkan 4 endpoint pelajaran ke LessonController
+    Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->name('lessons.show');
+    Route::post('/lessons/{lesson}/activities/{activity}/complete', [LessonController::class, 'completeActivity'])->name('lessons.activities.complete');
+    Route::post('/lessons/{lesson}/responses', [LessonController::class, 'storeResponse'])->name('lessons.responses.store');
+    Route::post('/lessons/{lesson}/finish', [LessonController::class, 'finish'])->name('lessons.finish');
+
+    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
+});
+```
+
+**Penjelasan Kode — Integrasi Rute `learner.lessons.*` di `routes/web.php`**
+- **Fungsi & Tujuan:** Mengaktifkan endpoint pemutar pelajaran nyata dengan *route model binding* UUID `{lesson}` dan `{activity}` di bawah middleware `['auth', 'role:learner']`.
+- **Penjelasan Kode:** Keempat nama rute (`learner.lessons.show`, `learner.lessons.activities.complete`, `learner.lessons.responses.store`, `learner.lessons.finish`) tetap persis sama sehingga `LessonPlayer.jsx` langsung terhubung ke backend tanpa perubahan kode React.
+##### 2. `app/Http/Controllers/Learner/LessonController.php` `[BARU]`
+
+```php
+<?php
+
+namespace App\Http\Controllers\Learner;
+
+use App\Enums\ActivityType;
+use App\Enums\ContentStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Lesson;
+use App\Models\LessonActivity;
+use App\Models\LessonActivityProgress;
+use App\Models\LessonAttempt;
+use App\Models\LessonQuestion;
+use App\Models\LessonResponse;
+use App\Models\RemedialAssignment;
+use App\Services\AccessControlService;
+use App\Services\LearningService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class LessonController extends Controller
+{
+    public function __construct(
+        private AccessControlService $accessControlService,
+        private LearningService $learningService,
+    ) {
+    }
+
+    public function show(Request $request, Lesson $lesson): Response
+    {
+        if ($lesson->status !== ContentStatus::Published) {
+            abort(404, 'Lesson ini belum diterbitkan.');
+        }
+
+        $profile = $request->user()->profile;
+        $mode = $request->query('mode') === 'remedial' ? 'remedial' : 'regular';
+        $assignmentId = $request->query('assignment');
+        $remedial = null;
+
+        if ($mode === 'remedial') {
+            $remedial = RemedialAssignment::where('id', $assignmentId)
+                ->where('user_id', $profile->id)
+                ->where('lesson_id', $lesson->id)
+                ->firstOrFail();
+        } else {
+            if (! $this->accessControlService->isLessonUnlocked($profile, $lesson)) {
+                abort(403, 'Selesaikan lesson sebelumnya terlebih dahulu.');
+            }
+        }
+
+        $attempt = $this->learningService->startOrResumeAttempt($profile, $lesson, $mode, $remedial);
+
+        $lesson->load([
+            'unit:id,title,order_number',
+            'activities' => fn ($q) => $q->orderBy('order_number'),
+            'activities.material.vocabularies:id,pasan_word,indonesian_meaning,category',
+            'activities.material.examples:id,material_id,pasan_text,indonesian_translation,order_number',
+            'activities.questions' => fn ($q) => $q->select([
+                'id',
+                'activity_id',
+                'question_type',
+                'question_text',
+                'question_data',
+                'points',
+                'order_number',
+            ])->orderBy('order_number'),
+        ]);
+
+        $completedActivityIds = LessonActivityProgress::where('user_id', $profile->id)
+            ->where('lesson_id', $lesson->id)
+            ->where('progress_type', $mode)
+            ->where('remedial_assignment_id', $remedial?->id)
+            ->where('status', 'completed')
+            ->pluck('activity_id')
+            ->values();
+
+        $submittedResponses = LessonResponse::where('attempt_id', $attempt->id)
+            ->get(['question_id', 'response_data', 'is_correct', 'earned_points'])
+            ->keyBy('question_id');
+
+        $activitiesPayload = $lesson->activities->map(fn (LessonActivity $act) => [
+            'id' => $act->id,
+            'activity_type' => $act->activity_type->value,
+            'title' => $act->title,
+            'instruction' => $act->instruction,
+            'order_number' => $act->order_number,
+            'is_required' => $act->is_required,
+            'material' => $act->activity_type === ActivityType::Material && $act->material ? [
+                'id' => $act->material->id,
+                'content' => $act->material->content,
+                'explanation' => $act->material->explanation,
+                'vocabularies' => $act->material->vocabularies->map(fn ($v) => [
+                    'id' => $v->id,
+                    'pasan_word' => $v->pasan_word,
+                    'indonesian_meaning' => $v->indonesian_meaning,
+                    'category' => $v->category,
+                ])->values(),
+                'examples' => $act->material->examples->map(fn ($ex) => [
+                    'id' => $ex->id,
+                    'pasan_text' => $ex->pasan_text,
+                    'indonesian_translation' => $ex->indonesian_translation,
+                ])->values(),
+            ] : null,
+            'questions' => $act->activity_type === ActivityType::Exercise ? $act->questions->map(fn (LessonQuestion $q) => [
+                'id' => $q->id,
+                'question_type' => $q->question_type->value,
+                'question_text' => $q->question_text,
+                'question_data' => $q->question_data,
+                'points' => $q->points,
+                'order_number' => $q->order_number,
+            ])->values() : [],
+        ])->values();
+
+        return Inertia::render('Learner/LessonPlayer', [
+            'lesson' => [
+                'id' => $lesson->id,
+                'title' => $lesson->title,
+                'description' => $lesson->description,
+                'objective' => $lesson->objective,
+                'order_number' => $lesson->order_number,
+                'unit_title' => $lesson->unit?->title,
+                'unit_order' => $lesson->unit?->order_number,
+            ],
+            'attempt' => [
+                'id' => $attempt->id,
+                'attempt_number' => $attempt->attempt_number,
+                'attempt_type' => $attempt->attempt_type,
+                'remedial_assignment_id' => $attempt->remedial_assignment_id,
+            ],
+            'activities' => $activitiesPayload,
+            'completed_activity_ids' => $completedActivityIds,
+            'submitted_responses' => $submittedResponses,
+            'mode' => $mode,
+        ]);
+    }
+
+    public function completeActivity(Request $request, Lesson $lesson, LessonActivity $activity): RedirectResponse
+    {
+        $validated = $request->validate([
+            'attempt_id' => ['required', 'uuid'],
+        ]);
+
+        $profile = $request->user()->profile;
+        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
+            ->where('user_id', $profile->id)
+            ->where('lesson_id', $lesson->id)
+            ->firstOrFail();
+
+        if ($activity->lesson_id !== $lesson->id) {
+            abort(404);
+        }
+
+        $this->learningService->completeActivity($profile, $lesson, $activity, $attempt);
+
+        return back();
+    }
+
+    public function storeResponse(Request $request, Lesson $lesson): RedirectResponse
+    {
+        $validated = $request->validate([
+            'attempt_id' => ['required', 'uuid'],
+            'question_id' => ['required', 'uuid'],
+            'response_data' => ['required', 'array'],
+        ]);
+
+        $profile = $request->user()->profile;
+        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
+            ->where('user_id', $profile->id)
+            ->where('lesson_id', $lesson->id)
+            ->firstOrFail();
+
+        $question = LessonQuestion::where('id', $validated['question_id'])
+            ->whereHas('activity', fn ($q) => $q->where('lesson_id', $lesson->id))
+            ->firstOrFail();
+
+        $feedback = $this->learningService->submitResponse($attempt, $question, $validated['response_data']);
+
+        return back()->with('lesson_feedback', [
+            'question_id' => $question->id,
+            ...$feedback,
+        ]);
+    }
+
+    public function finish(Request $request, Lesson $lesson): RedirectResponse
+    {
+        $validated = $request->validate([
+            'attempt_id' => ['required', 'uuid'],
+        ]);
+
+        $profile = $request->user()->profile;
+        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
+            ->where('user_id', $profile->id)
+            ->where('lesson_id', $lesson->id)
+            ->firstOrFail();
+
+        $result = $this->learningService->finishAttempt($attempt);
+
+        return back()->with('lesson_result', $result);
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Controllers/Learner/LessonController.php`**
+- **Fungsi & Tujuan:** Controller HTTP tipis untuk merender `LessonPlayer`, menandai aktivitas materi selesai, mengevaluasi jawaban per soal, dan mengakhiri percobaan pelajaran.
+- **Penjelasan Kode:**
+  - `show()` memeriksa status `Published` (`404`), memverifikasi izin akses lewat `AccessControlService::isLessonUnlocked()` (`403`), lalu menyaring ketat field soal dalam array `$activitiesPayload` sehingga hanya metadata soal yang dikirim ke React.
+  - `completeActivity()`, `storeResponse()`, dan `finish()` memvalidasi `attempt_id` milik `$profile->id` & `$lesson->id`, mendelegasikan proses ke `LearningService`, dan mengembalikan `back()` dengan flash `lesson_feedback` atau `lesson_result`.
+- **Breakdown Query & Skema/Transaksi:**
+  - `'activities.questions' => fn ($q) => $q->select(['id', 'activity_id', 'question_type', 'question_text', 'question_data', 'points', 'order_number'])`: Proyeksi kolom eksplisit menjamin kolom `explanation` tidak ikut terambil dari database dan relasi `answerKey` tidak pernah di-*eager-load*.
+  - `LessonAttempt::where('id', ...)->where('user_id', $profile->id)->where('lesson_id', $lesson->id)->firstOrFail()`: Mencegah IDOR antar-pelajar dan antar-pelajaran.
+
+---
+
+### Task 3.5: `LearningService` (v1) & `ScoringService` `[BARU]`
 
 #### Tujuan dan Konsep
 
@@ -1467,127 +1742,7 @@ Seluruh perhitungan skor dan status kelulusan wajib dieksekusi di server dalam `
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `app/Services/ScoringService.php` `[BARU]`
-
-```php
-<?php
-
-namespace App\Services;
-
-use App\Enums\QuestionType;
-use App\Models\LessonQuestion;
-use App\Models\QuizQuestion;
-
-class ScoringService
-{
-    public function gradeQuestion(LessonQuestion|QuizQuestion $question, array $responseData): array
-    {
-        if (! $question->relationLoaded('answerKey')) {
-            $question->load('answerKey');
-        }
-        $answerKey = $question->answerKey?->answer_key ?? [];
-        $maxPoints = (float) $question->points;
-
-        return match ($question->question_type) {
-            QuestionType::MultipleChoice => $this->gradeSingleChoice(
-                $responseData['selected_option'] ?? null,
-                $answerKey['correct_option'] ?? null,
-                $maxPoints
-            ),
-            QuestionType::WordOrder => $this->gradeWordOrder(
-                $responseData['ordered_words'] ?? [],
-                $answerKey['correct_order'] ?? [],
-                $maxPoints
-            ),
-            QuestionType::FillBlank => $this->gradeSingleChoice(
-                $responseData['selected_choice'] ?? null,
-                $answerKey['correct_choice'] ?? null,
-                $maxPoints
-            ),
-            QuestionType::Matching => $this->gradeMatching(
-                $responseData['pairs'] ?? [],
-                $answerKey['pairs'] ?? [],
-                $maxPoints
-            ),
-        };
-    }
-
-    public function calculatePercentage(float $earnedPoints, float $maxPoints): float
-    {
-        if ($maxPoints <= 0) {
-            return 0.0;
-        }
-
-        return round(($earnedPoints / $maxPoints) * 100, 2);
-    }
-
-    private function gradeSingleChoice(mixed $selected, mixed $correct, float $maxPoints): array
-    {
-        $isCorrect = $selected !== null && $correct !== null && (string) $selected === (string) $correct;
-
-        return [
-            'is_correct' => $isCorrect,
-            'earned_points' => $isCorrect ? $maxPoints : 0.0,
-        ];
-    }
-
-    private function gradeWordOrder(mixed $givenOrder, mixed $expectedOrder, float $maxPoints): array
-    {
-        if (! is_array($givenOrder) || ! is_array($expectedOrder) || count($expectedOrder) === 0) {
-            return [
-                'is_correct' => false,
-                'earned_points' => 0.0,
-            ];
-        }
-
-        $normalizedGiven = array_values(array_map('strval', $givenOrder));
-        $normalizedExpected = array_values(array_map('strval', $expectedOrder));
-        $isCorrect = $normalizedGiven === $normalizedExpected;
-
-        return [
-            'is_correct' => $isCorrect,
-            'earned_points' => $isCorrect ? $maxPoints : 0.0,
-        ];
-    }
-
-    private function gradeMatching(mixed $givenPairs, mixed $expectedPairs, float $maxPoints): array
-    {
-        if (! is_array($givenPairs) || ! is_array($expectedPairs) || count($expectedPairs) === 0) {
-            return [
-                'is_correct' => false,
-                'earned_points' => 0.0,
-            ];
-        }
-
-        $totalPairs = count($expectedPairs);
-        $correctPairs = 0;
-
-        foreach ($expectedPairs as $leftId => $rightId) {
-            if (isset($givenPairs[$leftId]) && (string) $givenPairs[$leftId] === (string) $rightId) {
-                $correctPairs++;
-            }
-        }
-
-        $earnedPoints = round(($correctPairs / $totalPairs) * $maxPoints, 2);
-
-        return [
-            'is_correct' => $correctPairs === $totalPairs,
-            'earned_points' => $earnedPoints,
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Services/ScoringService.php`**
-- **Fungsi & Tujuan:** Mesin penilaian terpusat di server untuk keempat jenis soal pelajaran (`LessonQuestion`) dan nantinya soal kuis (`QuizQuestion`).
-- **Penjelasan Kode:**
-  - `gradeQuestion()` hanya memuat `answerKey` jika belum termuat (*lazy-load* aman di server), lalu melakukan pencabangan `match` berdasarkan enum `QuestionType`.
-  - `gradeWordOrder()` menormalkan elemen array dengan `array_values(array_map('strval', ...))` sehingga urutan maupun panjang array harus persis sama dengan `correct_order`.
-  - `gradeMatching()` menghitung proporsi pasangan benar untuk mendukung penilaian parsial sesuai Aturan Domain #4.
-- **Breakdown Query & Skema/Transaksi:**
-  - `$question->load('answerKey')` mengeksekusi query ke tabel `lesson_question_answer_keys` murni di memori server saat evaluasi berlangsung.
-
-##### 2. `app/Services/LearningService.php` `[BARU]` *(v1)*
+##### 1. `app/Services/LearningService.php` `[BARU]` *(v1)*
 
 ```php
 <?php
@@ -1828,279 +1983,125 @@ class LearningService
   - Titik kait untuk status `RemedialAssignment` (Modul 05) serta pemberian `+10 XP`/`+5 XP` & lencana oleh `GamificationService` (Modul 06) sudah disiapkan secara struktural.
 - **Breakdown Query & Skema/Transaksi:**
   - `startOrResumeAttempt`, `submitResponse`, dan `finishAttempt` masing-masing dibungkus `DB::transaction(...)` agar penulisan `lesson_attempts`, `lesson_responses`, `lesson_activity_progress`, dan `learner_lesson_progress` selalu konsisten.
-
----
-
-### Task 3.5: `LessonController` & Integrasi `routes/web.php` `[BARU]` `[UBAH → INTEGRASI BACKEND]`
-
-#### Tujuan dan Konsep
-
-`LessonController` adalah titik paling kritis untuk **Aturan Domain #1 (Kunci jawaban tidak pernah ke browser)**:
-1. Mengembalikan `404` apabila `$lesson->status !== ContentStatus::Published`.
-2. Mengembalikan `403` apabila `! $this->accessControlService->isLessonUnlocked($profile, $lesson)` pada mode reguler.
-3. Saat *eager-loading* soal latihan (`activities.questions`), **wajib memakai proyeksi kolom eksplisit** `['id', 'activity_id', 'question_type', 'question_text', 'question_data', 'points', 'order_number']` — **TANPA** kolom `explanation` dan **DILARANG** memuat relasi `answerKey`.
-4. Memvalidasi UUID kepemilikan `attempt_id` terhadap `$profile->id` dan `$lesson->id` pada setiap endpoint POST (`completeActivity`, `storeResponse`, `finish`) guna mencegah manipulasi antar-akun atau antar-pelajaran.
-
-#### Berkas yang Dibuat atau Diubah
-
-- `app/Http/Controllers/Learner/LessonController.php` `[BARU]`
-- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
-
-#### Langkah dan Kode Lengkap
-
-##### 1. `app/Http/Controllers/Learner/LessonController.php` `[BARU]`
+##### 2. `app/Services/ScoringService.php` `[BARU]`
 
 ```php
 <?php
 
-namespace App\Http\Controllers\Learner;
+namespace App\Services;
 
-use App\Enums\ActivityType;
-use App\Enums\ContentStatus;
-use App\Http\Controllers\Controller;
-use App\Models\Lesson;
-use App\Models\LessonActivity;
-use App\Models\LessonActivityProgress;
-use App\Models\LessonAttempt;
+use App\Enums\QuestionType;
 use App\Models\LessonQuestion;
-use App\Models\LessonResponse;
-use App\Models\RemedialAssignment;
-use App\Services\AccessControlService;
-use App\Services\LearningService;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
+use App\Models\QuizQuestion;
 
-class LessonController extends Controller
+class ScoringService
 {
-    public function __construct(
-        private AccessControlService $accessControlService,
-        private LearningService $learningService,
-    ) {
+    public function gradeQuestion(LessonQuestion|QuizQuestion $question, array $responseData): array
+    {
+        if (! $question->relationLoaded('answerKey')) {
+            $question->load('answerKey');
+        }
+        $answerKey = $question->answerKey?->answer_key ?? [];
+        $maxPoints = (float) $question->points;
+
+        return match ($question->question_type) {
+            QuestionType::MultipleChoice => $this->gradeSingleChoice(
+                $responseData['selected_option'] ?? null,
+                $answerKey['correct_option'] ?? null,
+                $maxPoints
+            ),
+            QuestionType::WordOrder => $this->gradeWordOrder(
+                $responseData['ordered_words'] ?? [],
+                $answerKey['correct_order'] ?? [],
+                $maxPoints
+            ),
+            QuestionType::FillBlank => $this->gradeSingleChoice(
+                $responseData['selected_choice'] ?? null,
+                $answerKey['correct_choice'] ?? null,
+                $maxPoints
+            ),
+            QuestionType::Matching => $this->gradeMatching(
+                $responseData['pairs'] ?? [],
+                $answerKey['pairs'] ?? [],
+                $maxPoints
+            ),
+        };
     }
 
-    public function show(Request $request, Lesson $lesson): Response
+    public function calculatePercentage(float $earnedPoints, float $maxPoints): float
     {
-        if ($lesson->status !== ContentStatus::Published) {
-            abort(404, 'Lesson ini belum diterbitkan.');
+        if ($maxPoints <= 0) {
+            return 0.0;
         }
 
-        $profile = $request->user()->profile;
-        $mode = $request->query('mode') === 'remedial' ? 'remedial' : 'regular';
-        $assignmentId = $request->query('assignment');
-        $remedial = null;
+        return round(($earnedPoints / $maxPoints) * 100, 2);
+    }
 
-        if ($mode === 'remedial') {
-            $remedial = RemedialAssignment::where('id', $assignmentId)
-                ->where('user_id', $profile->id)
-                ->where('lesson_id', $lesson->id)
-                ->firstOrFail();
-        } else {
-            if (! $this->accessControlService->isLessonUnlocked($profile, $lesson)) {
-                abort(403, 'Selesaikan lesson sebelumnya terlebih dahulu.');
+    private function gradeSingleChoice(mixed $selected, mixed $correct, float $maxPoints): array
+    {
+        $isCorrect = $selected !== null && $correct !== null && (string) $selected === (string) $correct;
+
+        return [
+            'is_correct' => $isCorrect,
+            'earned_points' => $isCorrect ? $maxPoints : 0.0,
+        ];
+    }
+
+    private function gradeWordOrder(mixed $givenOrder, mixed $expectedOrder, float $maxPoints): array
+    {
+        if (! is_array($givenOrder) || ! is_array($expectedOrder) || count($expectedOrder) === 0) {
+            return [
+                'is_correct' => false,
+                'earned_points' => 0.0,
+            ];
+        }
+
+        $normalizedGiven = array_values(array_map('strval', $givenOrder));
+        $normalizedExpected = array_values(array_map('strval', $expectedOrder));
+        $isCorrect = $normalizedGiven === $normalizedExpected;
+
+        return [
+            'is_correct' => $isCorrect,
+            'earned_points' => $isCorrect ? $maxPoints : 0.0,
+        ];
+    }
+
+    private function gradeMatching(mixed $givenPairs, mixed $expectedPairs, float $maxPoints): array
+    {
+        if (! is_array($givenPairs) || ! is_array($expectedPairs) || count($expectedPairs) === 0) {
+            return [
+                'is_correct' => false,
+                'earned_points' => 0.0,
+            ];
+        }
+
+        $totalPairs = count($expectedPairs);
+        $correctPairs = 0;
+
+        foreach ($expectedPairs as $leftId => $rightId) {
+            if (isset($givenPairs[$leftId]) && (string) $givenPairs[$leftId] === (string) $rightId) {
+                $correctPairs++;
             }
         }
 
-        $attempt = $this->learningService->startOrResumeAttempt($profile, $lesson, $mode, $remedial);
+        $earnedPoints = round(($correctPairs / $totalPairs) * $maxPoints, 2);
 
-        $lesson->load([
-            'unit:id,title,order_number',
-            'activities' => fn ($q) => $q->orderBy('order_number'),
-            'activities.material.vocabularies:id,pasan_word,indonesian_meaning,category',
-            'activities.material.examples:id,material_id,pasan_text,indonesian_translation,order_number',
-            'activities.questions' => fn ($q) => $q->select([
-                'id',
-                'activity_id',
-                'question_type',
-                'question_text',
-                'question_data',
-                'points',
-                'order_number',
-            ])->orderBy('order_number'),
-        ]);
-
-        $completedActivityIds = LessonActivityProgress::where('user_id', $profile->id)
-            ->where('lesson_id', $lesson->id)
-            ->where('progress_type', $mode)
-            ->where('remedial_assignment_id', $remedial?->id)
-            ->where('status', 'completed')
-            ->pluck('activity_id')
-            ->values();
-
-        $submittedResponses = LessonResponse::where('attempt_id', $attempt->id)
-            ->get(['question_id', 'response_data', 'is_correct', 'earned_points'])
-            ->keyBy('question_id');
-
-        $activitiesPayload = $lesson->activities->map(fn (LessonActivity $act) => [
-            'id' => $act->id,
-            'activity_type' => $act->activity_type->value,
-            'title' => $act->title,
-            'instruction' => $act->instruction,
-            'order_number' => $act->order_number,
-            'is_required' => $act->is_required,
-            'material' => $act->activity_type === ActivityType::Material && $act->material ? [
-                'id' => $act->material->id,
-                'content' => $act->material->content,
-                'explanation' => $act->material->explanation,
-                'vocabularies' => $act->material->vocabularies->map(fn ($v) => [
-                    'id' => $v->id,
-                    'pasan_word' => $v->pasan_word,
-                    'indonesian_meaning' => $v->indonesian_meaning,
-                    'category' => $v->category,
-                ])->values(),
-                'examples' => $act->material->examples->map(fn ($ex) => [
-                    'id' => $ex->id,
-                    'pasan_text' => $ex->pasan_text,
-                    'indonesian_translation' => $ex->indonesian_translation,
-                ])->values(),
-            ] : null,
-            'questions' => $act->activity_type === ActivityType::Exercise ? $act->questions->map(fn (LessonQuestion $q) => [
-                'id' => $q->id,
-                'question_type' => $q->question_type->value,
-                'question_text' => $q->question_text,
-                'question_data' => $q->question_data,
-                'points' => $q->points,
-                'order_number' => $q->order_number,
-            ])->values() : [],
-        ])->values();
-
-        return Inertia::render('Learner/LessonPlayer', [
-            'lesson' => [
-                'id' => $lesson->id,
-                'title' => $lesson->title,
-                'description' => $lesson->description,
-                'objective' => $lesson->objective,
-                'order_number' => $lesson->order_number,
-                'unit_title' => $lesson->unit?->title,
-                'unit_order' => $lesson->unit?->order_number,
-            ],
-            'attempt' => [
-                'id' => $attempt->id,
-                'attempt_number' => $attempt->attempt_number,
-                'attempt_type' => $attempt->attempt_type,
-                'remedial_assignment_id' => $attempt->remedial_assignment_id,
-            ],
-            'activities' => $activitiesPayload,
-            'completed_activity_ids' => $completedActivityIds,
-            'submitted_responses' => $submittedResponses,
-            'mode' => $mode,
-        ]);
-    }
-
-    public function completeActivity(Request $request, Lesson $lesson, LessonActivity $activity): RedirectResponse
-    {
-        $validated = $request->validate([
-            'attempt_id' => ['required', 'uuid'],
-        ]);
-
-        $profile = $request->user()->profile;
-        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
-            ->where('user_id', $profile->id)
-            ->where('lesson_id', $lesson->id)
-            ->firstOrFail();
-
-        if ($activity->lesson_id !== $lesson->id) {
-            abort(404);
-        }
-
-        $this->learningService->completeActivity($profile, $lesson, $activity, $attempt);
-
-        return back();
-    }
-
-    public function storeResponse(Request $request, Lesson $lesson): RedirectResponse
-    {
-        $validated = $request->validate([
-            'attempt_id' => ['required', 'uuid'],
-            'question_id' => ['required', 'uuid'],
-            'response_data' => ['required', 'array'],
-        ]);
-
-        $profile = $request->user()->profile;
-        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
-            ->where('user_id', $profile->id)
-            ->where('lesson_id', $lesson->id)
-            ->firstOrFail();
-
-        $question = LessonQuestion::where('id', $validated['question_id'])
-            ->whereHas('activity', fn ($q) => $q->where('lesson_id', $lesson->id))
-            ->firstOrFail();
-
-        $feedback = $this->learningService->submitResponse($attempt, $question, $validated['response_data']);
-
-        return back()->with('lesson_feedback', [
-            'question_id' => $question->id,
-            ...$feedback,
-        ]);
-    }
-
-    public function finish(Request $request, Lesson $lesson): RedirectResponse
-    {
-        $validated = $request->validate([
-            'attempt_id' => ['required', 'uuid'],
-        ]);
-
-        $profile = $request->user()->profile;
-        $attempt = LessonAttempt::where('id', $validated['attempt_id'])
-            ->where('user_id', $profile->id)
-            ->where('lesson_id', $lesson->id)
-            ->firstOrFail();
-
-        $result = $this->learningService->finishAttempt($attempt);
-
-        return back()->with('lesson_result', $result);
+        return [
+            'is_correct' => $correctPairs === $totalPairs,
+            'earned_points' => $earnedPoints,
+        ];
     }
 }
 ```
 
-**Penjelasan Kode — `app/Http/Controllers/Learner/LessonController.php`**
-- **Fungsi & Tujuan:** Controller HTTP tipis untuk merender `LessonPlayer`, menandai aktivitas materi selesai, mengevaluasi jawaban per soal, dan mengakhiri percobaan pelajaran.
+**Penjelasan Kode — `app/Services/ScoringService.php`**
+- **Fungsi & Tujuan:** Mesin penilaian terpusat di server untuk keempat jenis soal pelajaran (`LessonQuestion`) dan nantinya soal kuis (`QuizQuestion`).
 - **Penjelasan Kode:**
-  - `show()` memeriksa status `Published` (`404`), memverifikasi izin akses lewat `AccessControlService::isLessonUnlocked()` (`403`), lalu menyaring ketat field soal dalam array `$activitiesPayload` sehingga hanya metadata soal yang dikirim ke React.
-  - `completeActivity()`, `storeResponse()`, dan `finish()` memvalidasi `attempt_id` milik `$profile->id` & `$lesson->id`, mendelegasikan proses ke `LearningService`, dan mengembalikan `back()` dengan flash `lesson_feedback` atau `lesson_result`.
+  - `gradeQuestion()` hanya memuat `answerKey` jika belum termuat (*lazy-load* aman di server), lalu melakukan pencabangan `match` berdasarkan enum `QuestionType`.
+  - `gradeWordOrder()` menormalkan elemen array dengan `array_values(array_map('strval', ...))` sehingga urutan maupun panjang array harus persis sama dengan `correct_order`.
+  - `gradeMatching()` menghitung proporsi pasangan benar untuk mendukung penilaian parsial sesuai Aturan Domain #4.
 - **Breakdown Query & Skema/Transaksi:**
-  - `'activities.questions' => fn ($q) => $q->select(['id', 'activity_id', 'question_type', 'question_text', 'question_data', 'points', 'order_number'])`: Proyeksi kolom eksplisit menjamin kolom `explanation` tidak ikut terambil dari database dan relasi `answerKey` tidak pernah di-*eager-load*.
-  - `LessonAttempt::where('id', ...)->where('user_id', $profile->id)->where('lesson_id', $lesson->id)->firstOrFail()`: Mencegah IDOR antar-pelajar dan antar-pelajaran.
-
-##### 2. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
-
-Hapus impor sementara `Illuminate\Http\Request` dan `Inertia\Inertia` pada `routes/web.php`, lalu tambahkan impor `LessonController`:
-
-```php
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\Learner\DictionaryController;
-use App\Http\Controllers\Learner\LearningPathController;
-// + TAMBAHKAN: controller pemutar pelajaran Learner
-use App\Http\Controllers\Learner\LessonController;
-use App\Http\Controllers\WelcomeController;
-use Illuminate\Support\Facades\Route;
-```
-
-**Penjelasan Kode — Impor `LessonController` di `routes/web.php`**
-- **Fungsi & Tujuan:** Mendaftarkan namespace `LessonController` dan menghapus impor mock sementara dari Bagian A.
-- **Penjelasan Kode:** Menjaga `routes/web.php` tetap bersih hanya berisi controller nyata.
-
-Selanjutnya, di dalam grup `learner`, ganti keempat closure mock pelajaran dengan rute `LessonController`:
-
-```php
-Route::middleware(['auth', 'role:learner'])->prefix('learner')->name('learner.')->group(function () {
-    Route::get('/', [LearningPathController::class, 'index'])->name('home');
-    // ~ UBAH [UBAH -> INTEGRASI BACKEND]: sambungkan 4 endpoint pelajaran ke LessonController
-    Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->name('lessons.show');
-    Route::post('/lessons/{lesson}/activities/{activity}/complete', [LessonController::class, 'completeActivity'])->name('lessons.activities.complete');
-    Route::post('/lessons/{lesson}/responses', [LessonController::class, 'storeResponse'])->name('lessons.responses.store');
-    Route::post('/lessons/{lesson}/finish', [LessonController::class, 'finish'])->name('lessons.finish');
-
-    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
-});
-```
-
-**Penjelasan Kode — Integrasi Rute `learner.lessons.*` di `routes/web.php`**
-- **Fungsi & Tujuan:** Mengaktifkan endpoint pemutar pelajaran nyata dengan *route model binding* UUID `{lesson}` dan `{activity}` di bawah middleware `['auth', 'role:learner']`.
-- **Penjelasan Kode:** Keempat nama rute (`learner.lessons.show`, `learner.lessons.activities.complete`, `learner.lessons.responses.store`, `learner.lessons.finish`) tetap persis sama sehingga `LessonPlayer.jsx` langsung terhubung ke backend tanpa perubahan kode React.
+  - `$question->load('answerKey')` mengeksekusi query ke tabel `lesson_question_answer_keys` murni di memori server saat evaluasi berlangsung.
 
 ---
 

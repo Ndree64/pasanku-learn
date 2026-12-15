@@ -2,7 +2,7 @@
 
 # Modul 07 (Increment 3A): Panel Admin — Kurikulum dan Lesson Builder
 
-Pada modul ini, kita memulai **Increment 3** dengan membangun fondasi dan alur kerja inti **Panel Admin** untuk mengelola kurikulum Bahasa Pasan. Modul ini disusun dengan pendekatan **Frontend-First (Opsi 2)** agar Anda dapat melihat dan menguji langsung pengalaman antarmuka Admin di browser sejak awal, sebelum menyambungkannya ke lapisan otorisasi, service validasi, dan controller nyata:
+Pada modul ini, kita memulai **Increment 3** dengan membangun fondasi dan alur kerja inti **Panel Admin** untuk mengelola kurikulum Bahasa Pasan. Modul ini disusun dengan pendekatan **Top-Down per Fitur (Frontend-First, Opsi 3)** agar Anda dapat melihat dan menguji langsung pengalaman antarmuka Admin di browser sejak awal, sebelum menyambungkannya ke lapisan otorisasi, service validasi, dan controller nyata:
 
 1. **Bagian A — Frontend First (UI Panel Admin Kurikulum + Mock Routes):** Membangun komponen antarmuka (`QuestionSummary`, `QuestionEditor` untuk 4 jenis soal, `PageSkeleton`, `ErrorState`, serta menu Admin di `AppLayout`), tiga halaman React (`Dashboard`, `Units`, `LessonBuilder`), dan rute mock sementara di `routes/web.php` untuk `/admin`, `/admin/units`, serta `/admin/lessons/{lesson}` yang diuji lewat **Checkpoint Visual Browser**.
 2. **Bagian B — Backend Nyata & Integrasi:** Membangun `LessonPolicy`, `QuizPolicy`, `ContentValidationService` (validasi kelengkapan langsung sebelum terbit, `draft ⇄ published`, kenaikan `content_version` otomatis, dan sinkronisasi status kosakata), `SaveQuestionRequest`, serta `DashboardController`, `UnitController`, dan `LessonBuilderController`, lalu mengganti rute mock dengan grup rute `admin.*` yang nyata.
@@ -35,1075 +35,267 @@ git checkout -b inc-3a-admin-kurikulum
 
 ## Bagian A — Frontend First (UI Panel Admin Kurikulum + Mock Routes)
 
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
+
 Pada bagian pertama ini, kita membangun seluruh lapisan antarmuka React Admin terlebih dahulu dan menampilkannya di browser menggunakan data mock Inertia di `routes/web.php`.
 
-### Task 7.1: Komponen Antarmuka Pendukung & Navigasi Admin
+### Task 7.1: Rute Mock Sementara (`routes/web.php` `[SEMENTARA / MOCK]`)
 
 #### Tujuan dan Konsep
 
-Sebelum halaman Panel Admin dapat dirender di browser, antarmuka Admin membutuhkan lima komponen fondasi berikut:
+Sebelum membuat Policy, `ContentValidationService`, Request, dan Controller nyata, kita menambahkan rute mock sementara di `routes/web.php` untuk `/admin`, `/admin/units`, dan `/admin/lessons/{lesson}` yang langsung merender halaman Inertia dengan **mock props** statis tanpa query database kurikulum. Dengan demikian, seluruh tampilan Panel Admin dan editor 4 jenis soal bisa langsung diperiksa di browser.
 
-1. **Ringkasan & Editor Soal (`QuestionSummary.jsx` & `QuestionEditor.jsx`):** `QuestionSummary.jsx` merender ringkasan soal beserta kunci jawaban secara aman khusus di sisi Admin, sedangkan `QuestionEditor.jsx` menyediakan formulir dinamis untuk keempat tipe soal terstruktur (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
-2. **Komponen Status & Navigasi Admin (`PageSkeleton.jsx`, `ErrorState.jsx`, & `AppLayout.jsx`):** Menyediakan komponen *loading skeleton* dan kotak galat standar PASANKU, serta menambahkan konfigurasi menu `role === 'admin'` pada `AppLayout.jsx` (`Ringkasan`, `Kurikulum`, `Kamus`, dan tombol `Keluar` di header mobile). *(Tautan dan banner **Mode Pratinjau** `/preview` ditambahkan pada Modul 08 bersama `PreviewController`.)*
+> **Catatan Tahap Mock:** Rute mock pada langkah ini hanya melayani `GET` untuk tinjauan visual UI. Aksi tombol `Simpan`, `Terbitkan`, `Naik/Turun`, dan `Hapus` baru aktif secara penuh setelah **Bagian B (Backend Nyata & Integrasi)** selesai dipasang.
 
 #### Berkas yang Dibuat atau Diubah
 
-- `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
-- `resources/js/Components/Admin/QuestionEditor.jsx` `[BARU]`
-- `resources/js/Components/UI/PageSkeleton.jsx` `[BARU]`
-- `resources/js/Components/UI/ErrorState.jsx` `[BARU]`
-- `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
+- `routes/web.php` `[SEMENTARA / MOCK]`
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
+##### 1. `routes/web.php` `[SEMENTARA / MOCK]`
 
-Buat berkas `resources/js/Components/UI/QuestionSummary.jsx` dengan isi lengkap berikut:
+Tambahkan sementara impor `Inertia\Inertia` di bagian atas `routes/web.php`, lalu ganti placeholder `admin.*` dari Modul 01 dengan tiga rute mock Inertia berikut:
 
-```jsx
-import React from 'react';
-import { CheckCircle2 } from 'lucide-react';
-
-const QUESTION_TYPE_LABELS = {
-    multiple_choice: 'Pilihan Ganda',
-    word_order: 'Susun Kata',
-    matching: 'Mencocokkan Pasangan',
-    fill_blank: 'Melengkapi Kalimat Rumpang',
-};
-
-export function questionTypeLabel(type) {
-    return QUESTION_TYPE_LABELS[type] ?? type;
-}
-
-export default function QuestionSummary({ question }) {
-    const qType = question.question_type;
-    const qData = question.question_data || {};
-    const aKey = question.answer_key || {};
-
-    if (qType === 'multiple_choice') {
-        const correctId = aKey.correct_option;
-        const options = qData.options || [];
-
-        return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {options.map((opt) => {
-                    const isCorrect = opt.id === correctId;
-                    return (
-                        <div
-                            key={opt.id}
-                            className={`px-3 py-2 rounded-[10px] border text-sm flex items-center justify-between gap-2 ${
-                                isCorrect
-                                    ? 'bg-success-tint border-success text-ink font-semibold'
-                                    : 'bg-surface border-border-subtle text-ink-soft'
-                            }`}
-                        >
-                            <span>
-                                <strong className="mr-1.5">{opt.id}.</strong>
-                                {opt.label}
-                            </span>
-                            {isCorrect && <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />}
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-
-    if (qType === 'word_order') {
-        const words = qData.words || [];
-        const wordMap = Object.fromEntries(words.map((w) => [w.id, w.text]));
-        const correctOrder = aKey.correct_order || [];
-
-        return (
-            <div className="space-y-2">
-                <div className="flex flex-wrap gap-1.5">
-                    {words.map((w) => {
-                        const isUsed = correctOrder.includes(w.id);
-                        return (
-                            <span
-                                key={w.id}
-                                className={`px-2.5 py-1 rounded-[8px] border text-xs ${
-                                    isUsed
-                                        ? 'bg-surface border-border-control text-ink font-semibold'
-                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
-                                }`}
-                            >
-                                {w.text}
-                            </span>
-                        );
-                    })}
-                </div>
-                {correctOrder.length > 0 && (
-                    <div className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex items-center justify-between gap-2 text-ink">
-                        <span>
-                            <strong>Kunci urutan:</strong>{' '}
-                            {correctOrder.map((id) => wordMap[id] || id).join(' ')}
-                        </span>
-                        <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-                    </div>
-                )}
-            </div>
-        );
-    }
-
-    if (qType === 'matching') {
-        const leftItems = qData.left_items || [];
-        const rightMap = Object.fromEntries((qData.right_items || []).map((r) => [r.id, r.text]));
-        const pairs = aKey.pairs || {};
-
-        return (
-            <div className="space-y-1.5">
-                {leftItems.map((left) => {
-                    const rightId = pairs[left.id];
-                    return (
-                        <div
-                            key={left.id}
-                            className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex flex-wrap items-center justify-between gap-2 text-ink"
-                        >
-                            <span className="font-semibold">{left.text}</span>
-                            <span className="text-xs font-bold text-success">
-                                Pasangan: {rightMap[rightId] || rightId || '-'}
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-
-    if (qType === 'fill_blank') {
-        const correctChoiceId = aKey.correct_choice;
-        const choices = qData.choices || [];
-
-        return (
-            <div className="space-y-2">
-                <p className="px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-sm text-ink font-medium">
-                    Kalimat: {qData.template || '___'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    {choices.map((ch) => {
-                        const isCorrect = ch.id === correctChoiceId;
-                        return (
-                            <span
-                                key={ch.id}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs ${
-                                    isCorrect
-                                        ? 'bg-success-tint border-success text-ink font-bold'
-                                        : 'bg-surface border-border-subtle text-ink-soft'
-                                }`}
-                            >
-                                <span>
-                                    {ch.id}. {ch.label}
-                                </span>
-                                {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />}
-                            </span>
-                        );
-                    })}
-                </div>
-            </div>
-        );
-    }
-
-    return null;
-}
+```php
+use App\Http\Controllers\WelcomeController;
+use Illuminate\Support\Facades\Route;
+// + SEMENTARA / MOCK: impor Inertia untuk merender mock props Panel Admin di browser
+use Inertia\Inertia;
 ```
 
-**Penjelasan Kode — `resources/js/Components/UI/QuestionSummary.jsx`**
-- **Fungsi & Tujuan:** Komponen tampilan ringkas khusus Admin untuk meninjau butir soal beserta kunci jawabannya secara visual untuk keempat jenis soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
-- **Penjelasan Kode:**
-  - Mengekspor helper `questionTypeLabel(type)` yang memetakan nilai enum `question_type` ke label berbahasa Indonesia.
-  - Untuk setiap tipe soal, komponen menyorot kunci jawaban benar dengan warna `bg-success-tint`, border `border-success`, serta ikon `CheckCircle2` (status tidak hanya bergantung pada warna).
-  - Pada `word_order`, `wordMap` menerjemahkan ID balok kata di `correct_order` menjadi kalimat utuh yang mudah dibaca saat meninjau soal.
-- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni; menerima prop `question` dari rute mock (Bagian A) maupun controller Admin (Bagian B), dan tidak pernah digunakan di halaman Pelajar.
+**Penjelasan Kode — `routes/web.php` (Impor Mock Inertia)**
+- **Fungsi & Tujuan:** Memungkinkan closure rute di `routes/web.php` memanggil `Inertia::render(...)` selama fase pratinjau Frontend-First sebelum controller Admin dibuat.
+- **Penjelasan Kode:** Baris `use Inertia\Inertia;` bersifat sementara dan akan dihapus saat integrasi backend nyata pada Task 7.4.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada operasi database.
 
-##### 2. `resources/js/Components/Admin/QuestionEditor.jsx` `[BARU]`
+Selanjutnya, ubah grup rute placeholder `admin.*` menjadi rute mock sementara berikut:
 
-Buat berkas `resources/js/Components/Admin/QuestionEditor.jsx` dengan isi lengkap berikut:
+```php
+    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
+    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
+    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
+});
 
-```jsx
-import React, { useState } from 'react';
-import { Plus, Trash2, AlertCircle, RotateCcw, X } from 'lucide-react';
-import TactileButton from '../UI/TactileButton';
-
-const QUESTION_TYPES = [
-    { value: 'multiple_choice', label: 'Pilihan Ganda (Bahasa Pasan dan Indonesia)' },
-    { value: 'word_order', label: 'Susun Kata' },
-    { value: 'matching', label: 'Mencocokkan Pasangan' },
-    { value: 'fill_blank', label: 'Melengkapi Ungkapan / Kalimat Rumpang' },
-];
-
-const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-
-function nextNumericSuffix(items, prefix) {
-    const maxNum = items.reduce((max, item) => {
-        const match = String(item.id || '').match(new RegExp(`^${prefix}(\\d+)$`));
-        const num = match ? Number(match[1]) : 0;
-        return Math.max(max, num);
-    }, 0);
-
-    return maxNum + 1;
-}
-
-function buildInitialState(initialQuestion, unitLessons) {
-    const qType = initialQuestion?.question_type || 'multiple_choice';
-    const qData = initialQuestion?.question_data || {};
-    const aKey = initialQuestion?.answer_key || {};
-
-    return {
-        primary_lesson_id: initialQuestion?.primary_lesson_id || unitLessons?.[0]?.id || '',
-        question_type: qType,
-        question_text: initialQuestion?.question_text || '',
-        explanation: initialQuestion?.explanation || '',
-        points: initialQuestion?.points ?? 10,
-        options: qData.options || [
-            { id: 'A', label: '' },
-            { id: 'B', label: '' },
-            { id: 'C', label: '' },
-            { id: 'D', label: '' },
+// ~ SEMENTARA / MOCK: ganti placeholder Modul 01 dengan mock props untuk Checkpoint Visual Browser
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', fn () => Inertia::render('Admin/Dashboard', [
+        'pipeline_counts' => [
+            'draft' => 3,
+            'published' => 5,
         ],
-        correct_option: aKey.correct_option || 'A',
-        words: qData.words || [
-            { id: 'W1', text: '' },
-            { id: 'W2', text: '' },
-            { id: 'W3', text: '' },
-        ],
-        correct_order: aKey.correct_order || [],
-        left_items: qData.left_items || [
-            { id: 'L1', text: '' },
-            { id: 'L2', text: '' },
-            { id: 'L3', text: '' },
-        ],
-        right_items: qData.right_items || [
-            { id: 'R1', text: '' },
-            { id: 'R2', text: '' },
-            { id: 'R3', text: '' },
-        ],
-        pairs: aKey.pairs || { L1: 'R1', L2: 'R2', L3: 'R3' },
-        template: qData.template ?? (initialQuestion ? '___' : ''),
-        choices: qData.choices || [
-            { id: 'A', label: '' },
-            { id: 'B', label: '' },
-            { id: 'C', label: '' },
-        ],
-        correct_choice: aKey.correct_choice || 'A',
-    };
-}
-
-function collectErrorMessages(errors) {
-    if (!errors || typeof errors !== 'object') {
-        return [];
-    }
-
-    return Object.entries(errors)
-        .filter(([key, val]) => Boolean(val) && (
-            key === 'question_type' ||
-            key === 'question_text' ||
-            key === 'points' ||
-            key === 'primary_lesson_id' ||
-            key.startsWith('question_data') ||
-            key.startsWith('answer_key')
-        ))
-        .map(([, val]) => val);
-}
-
-export default function QuestionEditor({
-    initialQuestion = null,
-    unitLessons = null,
-    disabled = false,
-    processing = false,
-    errors = {},
-    onSubmit,
-    onCancel = null,
-    submitLabel = 'Simpan Soal',
-}) {
-    const [form, setForm] = useState(() => buildInitialState(initialQuestion, unitLessons));
-    const errorMessages = collectErrorMessages(errors);
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-
-        let question_data = {};
-        let answer_key = {};
-
-        if (form.question_type === 'multiple_choice') {
-            question_data = { options: form.options };
-            answer_key = { correct_option: form.correct_option };
-        } else if (form.question_type === 'word_order') {
-            question_data = { words: form.words };
-            answer_key = { correct_order: form.correct_order };
-        } else if (form.question_type === 'matching') {
-            question_data = {
-                left_items: form.left_items,
-                right_items: form.right_items,
-            };
-            answer_key = { pairs: form.pairs };
-        } else {
-            question_data = {
-                template: form.template,
-                choices: form.choices,
-            };
-            answer_key = { correct_choice: form.correct_choice };
-        }
-
-        const payload = {
-            question_type: form.question_type,
-            question_text: form.question_text,
-            question_data,
-            answer_key,
-            explanation: form.explanation,
-            points: Number(form.points),
-        };
-
-        if (unitLessons) {
-            payload.primary_lesson_id = form.primary_lesson_id;
-        }
-
-        onSubmit(payload);
-    };
-
-    const addOptionItem = (listKey, correctKey) => {
-        const current = form[listKey];
-        if (current.length >= 6) return;
-        const nextLetter = OPTION_LETTERS[current.length];
-        setForm({
-            ...form,
-            [listKey]: [...current, { id: nextLetter, label: '' }],
-        });
-    };
-
-    const removeOptionItem = (listKey, correctKey, index) => {
-        const current = form[listKey];
-        if (current.length <= 2) return;
-        const removedId = current[index].id;
-        const reindexed = current
-            .filter((_, i) => i !== index)
-            .map((item, idx) => ({ ...item, id: OPTION_LETTERS[idx] }));
-
-        let nextCorrect = form[correctKey];
-        if (nextCorrect === removedId || !reindexed.some((item) => item.id === nextCorrect)) {
-            nextCorrect = reindexed[0].id;
-        } else {
-            const oldIndex = current.findIndex((item) => item.id === nextCorrect);
-            const mappedIndex = oldIndex > index ? oldIndex - 1 : oldIndex;
-            nextCorrect = reindexed[mappedIndex]?.id || reindexed[0].id;
-        }
-
-        setForm({
-            ...form,
-            [listKey]: reindexed,
-            [correctKey]: nextCorrect,
-        });
-    };
-
-    const addMatchingPair = () => {
-        if (form.left_items.length >= 8) return;
-        const nextLeftNum = nextNumericSuffix(form.left_items, 'L');
-        const nextRightNum = nextNumericSuffix(form.right_items, 'R');
-        const leftId = `L${nextLeftNum}`;
-        const rightId = `R${nextRightNum}`;
-        setForm({
-            ...form,
-            left_items: [...form.left_items, { id: leftId, text: '' }],
-            right_items: [...form.right_items, { id: rightId, text: '' }],
-            pairs: { ...form.pairs, [leftId]: rightId },
-        });
-    };
-
-    const removeMatchingPair = (index) => {
-        if (form.left_items.length <= 2) return;
-        const removedLeftId = form.left_items[index].id;
-        const removedRightId = form.right_items[index]?.id;
-        const nextLeft = form.left_items.filter((_, i) => i !== index);
-        const nextRight = form.right_items.filter((_, i) => i !== index);
-
-        const nextPairs = { ...form.pairs };
-        delete nextPairs[removedLeftId];
-
-        const validRightIds = new Set(nextRight.map((r) => r.id));
-        const usedRightIds = new Set(
-            Object.values(nextPairs).filter((rId) => rId !== removedRightId && validRightIds.has(rId))
-        );
-
-        nextLeft.forEach((leftItem) => {
-            const currentRight = nextPairs[leftItem.id];
-            if (!currentRight || currentRight === removedRightId || !validRightIds.has(currentRight)) {
-                const fallbackRight = nextRight.find((r) => !usedRightIds.has(r.id))?.id || nextRight[0]?.id;
-                if (fallbackRight) {
-                    nextPairs[leftItem.id] = fallbackRight;
-                    usedRightIds.add(fallbackRight);
-                }
-            }
-        });
-
-        setForm({
-            ...form,
-            left_items: nextLeft,
-            right_items: nextRight,
-            pairs: nextPairs,
-        });
-    };
-
-    const addWordBlock = () => {
-        if (form.words.length >= 12) return;
-        const nextWordId = `W${nextNumericSuffix(form.words, 'W')}`;
-        setForm({
-            ...form,
-            words: [...form.words, { id: nextWordId, text: '' }],
-        });
-    };
-
-    const removeWordBlock = (index) => {
-        if (form.words.length <= 2) return;
-        const removedId = form.words[index].id;
-        setForm({
-            ...form,
-            words: form.words.filter((_, i) => i !== index),
-            correct_order: form.correct_order.filter((id) => id !== removedId),
-        });
-    };
-
-    const wordMap = Object.fromEntries(form.words.map((w) => [w.id, w]));
-
-    const templateParts = (form.template || '').split('___');
-
-    return (
-        <form onSubmit={handleSubmit} className="space-y-4 bg-surface-soft border border-border-subtle rounded-[16px] p-4 sm:p-5">
-            {errorMessages.length > 0 && (
-                <div role="alert" className="p-3 rounded-[12px] bg-brand-tint border border-brand text-xs font-semibold text-brand space-y-1">
-                    {errorMessages.map((msg, idx) => (
-                        <div key={idx} className="flex items-start gap-2">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                            <span>{msg}</span>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {unitLessons && (
-                <div>
-                    <label htmlFor="primary_lesson_id" className="block text-sm font-semibold text-ink mb-1">
-                        Pelajaran Sumber Utama (untuk Rekomendasi Remedial)
-                    </label>
-                    <select
-                        id="primary_lesson_id"
-                        value={form.primary_lesson_id}
-                        disabled={disabled}
-                        onChange={(e) => setForm({ ...form, primary_lesson_id: e.target.value })}
-                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                        required
-                    >
-                        {unitLessons.map((lesson) => (
-                            <option key={lesson.id} value={lesson.id}>
-                                Pelajaran {lesson.order_number}: {lesson.title}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                    <label htmlFor="question_type" className="block text-sm font-semibold text-ink mb-1">
-                        Jenis Soal
-                    </label>
-                    <select
-                        id="question_type"
-                        value={form.question_type}
-                        disabled={disabled}
-                        onChange={(e) => setForm({ ...form, question_type: e.target.value })}
-                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                    >
-                        {QUESTION_TYPES.map((t) => (
-                            <option key={t.value} value={t.value}>
-                                {t.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                <div>
-                    <label htmlFor="points" className="block text-sm font-semibold text-ink mb-1">
-                        Bobot Poin
-                    </label>
-                    <input
-                        id="points"
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={form.points}
-                        disabled={disabled}
-                        onChange={(e) => setForm({ ...form, points: e.target.value })}
-                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                        required
-                    />
-                </div>
-            </div>
-
-            <div>
-                <label htmlFor="question_text" className="block text-sm font-semibold text-ink mb-1">
-                    Teks Pertanyaan
-                </label>
-                <textarea
-                    id="question_text"
-                    rows={2}
-                    value={form.question_text}
-                    disabled={disabled}
-                    onChange={(e) => setForm({ ...form, question_text: e.target.value })}
-                    placeholder="Tulis pertanyaan dengan jelas"
-                    className="w-full p-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                    required
-                />
-            </div>
-
-            {form.question_type === 'multiple_choice' && (
-                <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-ink">Opsi Jawaban & Kunci Benar (2 sampai 6 opsi)</p>
-                        <button
-                            type="button"
-                            disabled={disabled || form.options.length >= 6}
-                            onClick={() => addOptionItem('options', 'correct_option')}
-                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
-                        >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            Tambah Opsi
-                        </button>
-                    </div>
-                    {form.options.map((opt, idx) => (
-                        <div key={opt.id} className="flex items-center gap-2">
-                            <input
-                                type="radio"
-                                name="correct_option"
-                                id={`opt_${opt.id}`}
-                                checked={form.correct_option === opt.id}
-                                disabled={disabled}
-                                onChange={() => setForm({ ...form, correct_option: opt.id })}
-                                className="w-4 h-4 accent-success shrink-0"
-                                aria-label={`Jadikan opsi ${opt.id} sebagai kunci benar`}
-                            />
-                            <span className="w-7 text-sm font-bold text-ink">{opt.id}.</span>
-                            <input
-                                type="text"
-                                value={opt.label}
-                                disabled={disabled}
-                                onChange={(e) => {
-                                    const next = [...form.options];
-                                    next[idx] = { ...opt, label: e.target.value };
-                                    setForm({ ...form, options: next });
-                                }}
-                                placeholder={`Teks opsi ${opt.id}`}
-                                className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                                required
-                            />
-                            <button
-                                type="button"
-                                disabled={disabled || form.options.length <= 2}
-                                onClick={() => removeOptionItem('options', 'correct_option', idx)}
-                                aria-label={`Hapus opsi ${opt.id}`}
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
-                            >
-                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {form.question_type === 'word_order' && (
-                <div className="space-y-4">
-                    <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-ink">
-                                Daftar Balok Kata (2 sampai 12 kata, boleh termasuk kata pengecoh)
-                            </p>
-                            <button
-                                type="button"
-                                disabled={disabled || form.words.length >= 12}
-                                onClick={addWordBlock}
-                                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
-                            >
-                                <Plus className="w-4 h-4" aria-hidden="true" />
-                                Tambah Balok Kata
-                            </button>
-                        </div>
-
-                        {form.words.map((word, idx) => (
-                            <div key={word.id} className="flex items-center gap-2">
-                                <span className="px-2.5 py-1 rounded-[8px] bg-surface border border-border-subtle text-xs font-bold text-ink shrink-0">
-                                    {word.id}
-                                </span>
-                                <input
-                                    type="text"
-                                    value={word.text}
-                                    disabled={disabled}
-                                    onChange={(e) => {
-                                        const next = [...form.words];
-                                        next[idx] = { ...word, text: e.target.value };
-                                        setForm({ ...form, words: next });
-                                    }}
-                                    placeholder={`Kata / potongan ungkapan (${word.id})`}
-                                    className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                                    required
-                                />
-                                <button
-                                    type="button"
-                                    disabled={disabled || form.words.length <= 2}
-                                    onClick={() => removeWordBlock(idx)}
-                                    aria-label={`Hapus balok kata ${word.id}`}
-                                    className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
-                                >
-                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div className="space-y-2.5 p-3.5 rounded-[12px] bg-surface border border-border-subtle">
-                        <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-ink">
-                                Kunci Urutan Benar (klik balok di bawah sesuai urutan)
-                            </p>
-                            {form.correct_order.length > 0 && (
-                                <button
-                                    type="button"
-                                    disabled={disabled}
-                                    onClick={() => setForm({ ...form, correct_order: [] })}
-                                    className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface-soft text-xs font-bold text-ink-soft hover:text-ink"
-                                >
-                                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Atur Ulang Urutan
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="min-h-[54px] p-2.5 rounded-[10px] border border-dashed border-border-control bg-surface-soft flex flex-wrap items-center gap-2">
-                            {form.correct_order.length === 0 ? (
-                                <span className="text-xs text-ink-soft">
-                                    Belum ada urutan terpilih. Pilih minimal 2 balok kata.
-                                </span>
-                            ) : (
-                                form.correct_order.map((wordId, idx) => {
-                                    const item = wordMap[wordId];
-                                    return (
-                                        <button
-                                            key={wordId}
-                                            type="button"
-                                            disabled={disabled}
-                                            onClick={() =>
-                                                setForm({
-                                                    ...form,
-                                                    correct_order: form.correct_order.filter((id) => id !== wordId),
-                                                })
-                                            }
-                                            className="inline-flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-[10px] bg-success-tint border border-success text-xs font-bold text-ink"
-                                        >
-                                            <span>{idx + 1}.</span>
-                                            <span>{item?.text || wordId}</span>
-                                            <X className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-                                        </button>
-                                    );
-                                })
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap gap-2">
-                            {form.words.map((word) => {
-                                const isPicked = form.correct_order.includes(word.id);
-                                return (
-                                    <button
-                                        key={word.id}
-                                        type="button"
-                                        disabled={disabled || isPicked}
-                                        onClick={() =>
-                                            setForm({
-                                                ...form,
-                                                correct_order: [...form.correct_order, word.id],
-                                            })
-                                        }
-                                        className={`min-h-11 px-3 py-1.5 rounded-[10px] border text-xs font-bold ${
-                                            isPicked
-                                                ? 'border-dashed border-border-control bg-surface-soft text-ink-soft opacity-45'
-                                                : 'border-border-control bg-surface text-ink hover:bg-surface-highlight'
-                                        }`}
-                                    >
-                                        {word.id}: {word.text || '(kosong)'}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        {form.correct_order.length < 2 ? (
-                            <p className="text-xs font-semibold text-brand">
-                                Pilih minimal 2 balok kata untuk menentukan kunci urutan yang benar.
-                            </p>
-                        ) : (
-                            <p className="text-xs text-ink-soft">
-                                Pratinjau kunci:{' '}
-                                <strong className="text-ink">
-                                    {form.correct_order.map((id) => wordMap[id]?.text || id).join(' ')}
-                                </strong>
-                            </p>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {form.question_type === 'matching' && (
-                <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-ink">Pasangan Kiri, Kanan, & Kunci (2 sampai 8 pasangan)</p>
-                        <button
-                            type="button"
-                            disabled={disabled || form.left_items.length >= 8}
-                            onClick={addMatchingPair}
-                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
-                        >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            Tambah Pasangan
-                        </button>
-                    </div>
-                    {form.left_items.map((left, idx) => {
-                        const rightItem = form.right_items[idx] || { id: `R${idx + 1}`, text: '' };
-                        return (
-                            <div key={left.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface p-2.5 rounded-[12px] border border-border-subtle">
-                                <div className="sm:col-span-4 flex items-center gap-1.5">
-                                    <span className="px-2 py-1 rounded-[8px] bg-surface-soft border border-border-subtle text-xs font-bold text-ink shrink-0">
-                                        {left.id}
-                                    </span>
-                                    <input
-                                        type="text"
-                                        value={left.text}
-                                        disabled={disabled}
-                                        onChange={(e) => {
-                                            const next = [...form.left_items];
-                                            next[idx] = { ...left, text: e.target.value };
-                                            setForm({ ...form, left_items: next });
-                                        }}
-                                        placeholder={`Kata kiri (${left.id})`}
-                                        className="w-full h-11 px-3 rounded-[10px] border border-border-control text-sm"
-                                        required
-                                    />
-                                </div>
-                                <div className="sm:col-span-4 flex items-center gap-1.5">
-                                    <span className="px-2 py-1 rounded-[8px] bg-surface-soft border border-border-subtle text-xs font-bold text-ink shrink-0">
-                                        {rightItem.id}
-                                    </span>
-                                    <input
-                                        type="text"
-                                        value={rightItem.text}
-                                        disabled={disabled}
-                                        onChange={(e) => {
-                                            const next = [...form.right_items];
-                                            next[idx] = { id: rightItem.id, text: e.target.value };
-                                            setForm({ ...form, right_items: next });
-                                        }}
-                                        placeholder={`Arti kanan (${rightItem.id})`}
-                                        className="w-full h-11 px-3 rounded-[10px] border border-border-control text-sm"
-                                        required
-                                    />
-                                </div>
-                                <select
-                                    value={form.pairs[left.id] || ''}
-                                    disabled={disabled}
-                                    onChange={(e) => setForm({ ...form, pairs: { ...form.pairs, [left.id]: e.target.value } })}
-                                    aria-label={`Pasangan benar untuk ${left.id}`}
-                                    className="sm:col-span-3 h-11 px-2 rounded-[10px] border border-border-control text-sm bg-success-tint text-ink font-semibold"
-                                >
-                                    {form.right_items.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            Kunci: {r.id}{r.text ? ` (${r.text})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                                <button
-                                    type="button"
-                                    disabled={disabled || form.left_items.length <= 2}
-                                    onClick={() => removeMatchingPair(idx)}
-                                    aria-label={`Hapus pasangan ${left.id}`}
-                                    className="sm:col-span-1 inline-flex items-center justify-center min-h-11 text-brand disabled:opacity-40"
-                                >
-                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                </button>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-
-            {form.question_type === 'fill_blank' && (
-                <div className="space-y-3">
-                    <div>
-                        <label htmlFor="template_text" className="block text-sm font-semibold text-ink mb-1">
-                            Kalimat Rumpang (wajib menyertakan <code className="px-1 rounded bg-surface">___</code> untuk bagian kosong)
-                        </label>
-                        <input
-                            id="template_text"
-                            type="text"
-                            value={form.template}
-                            disabled={disabled}
-                            placeholder="Contoh: ___ kabar?"
-                            onChange={(e) => setForm({ ...form, template: e.target.value })}
-                            className="w-full h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm"
-                            required
-                        />
-                        {form.template && !form.template.includes('___') ? (
-                            <p className="mt-1 text-xs font-semibold text-brand">
-                                Tambahkan tanda tiga garis bawah (___) di posisi kata yang harus dilengkapi Pelajar.
-                            </p>
-                        ) : form.template.includes('___') ? (
-                            <div className="mt-2 px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-xs text-ink">
-                                <span className="font-semibold text-ink-soft mr-1.5">Pratinjau:</span>
-                                {templateParts.map((part, idx) => (
-                                    <React.Fragment key={idx}>
-                                        <span>{part}</span>
-                                        {idx < templateParts.length - 1 && (
-                                            <span className="inline-block px-2 py-0.5 mx-1 rounded border border-dashed border-brand text-brand font-bold">
-                                                ......
-                                            </span>
-                                        )}
-                                    </React.Fragment>
-                                ))}
-                            </div>
-                        ) : null}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-ink">Pilihan Pengisi & Kunci Benar (2 sampai 6 pilihan)</p>
-                        <button
-                            type="button"
-                            disabled={disabled || form.choices.length >= 6}
-                            onClick={() => addOptionItem('choices', 'correct_choice')}
-                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
-                        >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            Tambah Pilihan
-                        </button>
-                    </div>
-                    {form.choices.map((ch, idx) => (
-                        <div key={ch.id} className="flex items-center gap-2">
-                            <input
-                                type="radio"
-                                name="correct_choice"
-                                checked={form.correct_choice === ch.id}
-                                disabled={disabled}
-                                onChange={() => setForm({ ...form, correct_choice: ch.id })}
-                                className="w-4 h-4 accent-success shrink-0"
-                                aria-label={`Jadikan pilihan ${ch.id} sebagai kunci benar`}
-                            />
-                            <span className="w-7 text-sm font-bold text-ink">{ch.id}.</span>
-                            <input
-                                type="text"
-                                value={ch.label}
-                                disabled={disabled}
-                                onChange={(e) => {
-                                    const next = [...form.choices];
-                                    next[idx] = { ...ch, label: e.target.value };
-                                    setForm({ ...form, choices: next });
-                                }}
-                                placeholder={`Pilihan ${ch.id}`}
-                                className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm"
-                                required
-                            />
-                            <button
-                                type="button"
-                                disabled={disabled || form.choices.length <= 2}
-                                onClick={() => removeOptionItem('choices', 'correct_choice', idx)}
-                                aria-label={`Hapus pilihan ${ch.id}`}
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
-                            >
-                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            <div>
-                <label htmlFor="explanation" className="block text-sm font-semibold text-ink mb-1">
-                    Pembahasan Jawaban (opsional)
-                </label>
-                <textarea
-                    id="explanation"
-                    rows={2}
-                    value={form.explanation}
-                    disabled={disabled}
-                    onChange={(e) => setForm({ ...form, explanation: e.target.value })}
-                    placeholder="Ditampilkan setelah Pelajar menyelesaikan soal"
-                    className="w-full p-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
-                />
-            </div>
-
-            <div className="flex flex-wrap gap-2 justify-end">
-                {onCancel && (
-                    <TactileButton variant="neutral" onClick={onCancel}>
-                        Batal
-                    </TactileButton>
-                )}
-                <TactileButton type="submit" variant="brand" disabled={disabled || processing}>
-                    {processing ? 'Menyimpan...' : submitLabel}
-                </TactileButton>
-            </div>
-        </form>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/Admin/QuestionEditor.jsx`**
-- **Fungsi & Tujuan:** Komponen formulir dinamis terpadu yang dipakai ulang di `LessonBuilder.jsx` maupun `Quizzes.jsx` (Modul 08) untuk membuat dan mengubah soal dari keempat tipe terstruktur (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
-- **Penjelasan Kode:**
-  - `buildInitialState(initialQuestion, unitLessons)`: Menyiapkan nilai awal form (mode tambah maupun mode ubah) beserta nilai bawaan untuk opsi Pilihan Ganda (A–D), balok kata `W1..W3`, pasangan kiri/kanan `L1..L3`/`R1..R3`, serta kalimat rumpang & pilihan pengisi. Jika prop `unitLessons` diberikan (khusus Kuis Bagian), otomatis menyertakan field `primary_lesson_id`.
-  - `removeOptionItem()`, `removeMatchingPair()`, dan `removeWordBlock()`: Menjaga keutuhan ID serta memetakan ulang kunci jawaban secara otomatis apabila item yang dihapus adalah kunci jawaban aktif (misalnya menggeser `correct_option` atau mencari pasangan `right_items` cadangan yang belum dipakai).
-  - Pada tipe `word_order`, Admin memilih urutan kunci secara visual dengan mengeklik balok kata sehingga `correct_order` selalu terisi ID valid tanpa mengetik manual.
-  - Pada tipe `fill_blank`, komponen menampilkan pratinjau visual bagian kosong `......` setiap kali template mengandung tanda `___`.
-  - `collectErrorMessages(errors)`: Menyaring pesan galat Inertia untuk field soal agar tampil terpusat di kotak peringatan `role="alert"` pada bagian atas formulir.
-- **Breakdown Query & Skema/Transaksi:** Komponen klien murni; saat submit, ia menyusun payload terstruktur `{ question_type, question_text, question_data, answer_key, explanation, points }` (plus `primary_lesson_id` bila di Kuis Bagian) dan mengirimkannya melalui callback `onSubmit(payload)` ke rute backend.
-
-##### 3. `resources/js/Components/UI/PageSkeleton.jsx` `[BARU]`
-
-Buat berkas `resources/js/Components/UI/PageSkeleton.jsx` dengan isi lengkap berikut:
-
-```jsx
-import React from 'react';
-
-export default function PageSkeleton({ rows = 3, label = 'Memuat data...' }) {
-    return (
-        <div className="space-y-4" aria-busy="true" aria-label={label}>
-            <div className="h-8 w-52 rounded-[12px] bg-surface-soft animate-pulse" />
-            <div className="space-y-3">
-                {Array.from({ length: rows }).map((_, index) => (
-                    <div
-                        key={index}
-                        className="p-5 rounded-[16px] bg-surface-soft border border-border-subtle space-y-2.5 animate-pulse"
-                    >
-                        <div className="h-4 w-2/5 rounded bg-border-subtle" />
-                        <div className="h-3.5 w-4/5 rounded bg-border-subtle" />
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/UI/PageSkeleton.jsx`**
-- **Fungsi & Tujuan:** Komponen *loading skeleton* standar PASANKU untuk menampilkan kerangka kartu beranimasi saat data halaman sedang dimuat.
-- **Penjelasan Kode:** Menerima prop `rows` (default `3`) dan `label` untuk atribut aksesibilitas `aria-busy="true"` serta `aria-label`. Memakai token warna hangat `bg-surface-soft`, `border-border-subtle`, dan `bg-border-subtle`.
-- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni tanpa operasi data.
-
-##### 4. `resources/js/Components/UI/ErrorState.jsx` `[BARU]`
-
-Buat berkas `resources/js/Components/UI/ErrorState.jsx` dengan isi lengkap berikut:
-
-```jsx
-import React from 'react';
-import { AlertCircle } from 'lucide-react';
-import TactileButton from './TactileButton';
-
-export default function ErrorState({
-    title = 'Terjadi kendala',
-    message = 'Permintaan tidak dapat diproses saat ini. Silakan coba kembali.',
-    backHref = '/',
-    backLabel = 'Kembali',
-}) {
-    return (
-        <div
-            role="alert"
-            className="bg-brand-tint border border-brand rounded-[16px] p-6 flex flex-col sm:flex-row sm:items-center gap-4"
-        >
-            <div className="flex items-start gap-3 flex-1">
-                <AlertCircle className="w-6 h-6 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-1">
-                    <h2 className="font-display text-lg font-bold text-ink">{title}</h2>
-                    <p className="text-sm text-ink-soft">{message}</p>
-                </div>
-            </div>
-            {backHref && (
-                <TactileButton variant="neutral" href={backHref} className="shrink-0">
-                    {backLabel}
-                </TactileButton>
-            )}
-        </div>
-    );
-}
-```
-
-**Penjelasan Kode — `resources/js/Components/UI/ErrorState.jsx`**
-- **Fungsi & Tujuan:** Komponen status galat standar PASANKU dengan `role="alert"` dan tombol kembali opsional.
-- **Penjelasan Kode:** Menampilkan ikon `AlertCircle` dalam kotak `bg-brand-tint border-brand`, judul, pesan penjelas, serta tombol `TactileButton` varian `neutral` ketika `backHref` diberikan.
-- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni tanpa operasi data.
-
-##### 5. `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
-
-Perbarui `resources/js/Layouts/AppLayout.jsx` dengan menambahkan ikon Admin (`LayoutDashboard`, `Layers`) dan cabang `role === 'admin'` di `getNavConfig(role)` *(tautan Mode Pratinjau `/preview` beserta ikon `Eye` dan banner `isPreview` ditambahkan pada Modul 08 bersama `PreviewController`)*:
-
-```jsx
-import {
-    BookOpen,
-    BookMarked,
-    User,
-    // + TAMBAHKAN dua ikon navigasi Panel Admin
-    LayoutDashboard,
-    Layers,
-    LogOut,
-    CheckCircle2,
-    AlertCircle,
-    Sparkles,
-} from 'lucide-react';
-
-function getNavConfig(role) {
-    // + TAMBAHKAN konfigurasi menu mobile & sidebar khusus Admin (tautan Mode Pratinjau ditambahkan di Modul 08)
-    if (role === 'admin') {
-        return {
-            sectionLabel: 'PANEL ADMIN',
-            mobileTabs: [
-                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
-                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
-                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+        'priority_actions' => [
+            [
+                'id' => 'mock-lesson-1',
+                'type' => 'lesson',
+                'title' => 'Sapaan Pagi dan Malam',
+                'unit_title' => 'Sapaan & Perkenalan Dasar',
+                'status' => 'draft',
+                'href' => '/admin/lessons/mock-lesson-1',
             ],
-            sidebarItems: [
-                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
-                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
-                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+            [
+                'id' => 'mock-quiz-1',
+                'type' => 'quiz',
+                'title' => 'Kuis Bagian 1: Sapaan & Perkenalan Dasar',
+                'unit_title' => 'Sapaan & Perkenalan Dasar',
+                'status' => 'draft',
+                'href' => '/admin/quizzes?unit_id=mock-unit-1',
             ],
-        };
-    }
+        ],
+        'learner_summary' => [
+            'total_learners' => 12,
+            'completed_lessons' => 48,
+            'published_lessons' => 5,
+        ],
+    ]))->name('dashboard');
 
-    return {
-        sectionLabel: 'BELAJAR PASAN',
+    Route::get('/units', fn () => Inertia::render('Admin/Units', [
+        'units' => [
+            [
+                'id' => 'mock-unit-1',
+                'title' => 'Sapaan & Perkenalan Dasar',
+                'description' => 'Mengenal salam hormat dan sapaan sehari-hari dalam Bahasa Pasan.',
+                'order_number' => 1,
+                'status' => 'published',
+                'quiz' => [
+                    'id' => 'mock-quiz-1',
+                    'title' => 'Kuis Bagian 1: Sapaan & Perkenalan Dasar',
+                    'status' => 'draft',
+                    'content_version' => 1,
+                    'questions_count' => 12,
+                ],
+                'lessons' => [
+                    [
+                        'id' => 'mock-lesson-1',
+                        'title' => 'Sapaan Pagi dan Malam',
+                        'order_number' => 1,
+                        'content_version' => 1,
+                        'status' => 'draft',
+                    ],
+                    [
+                        'id' => 'mock-lesson-2',
+                        'title' => 'Menanyakan Kabar dan Nama',
+                        'order_number' => 2,
+                        'content_version' => 2,
+                        'status' => 'published',
+                    ],
+                ],
+            ],
+            [
+                'id' => 'mock-unit-2',
+                'title' => 'Keluarga & Rumah',
+                'description' => 'Kosakata anggota keluarga dan percakapan di rumah.',
+                'order_number' => 2,
+                'status' => 'published',
+                'quiz' => [
+                    'id' => 'mock-quiz-2',
+                    'title' => 'Kuis Bagian 2: Keluarga & Rumah',
+                    'status' => 'draft',
+                    'content_version' => 1,
+                    'questions_count' => 0,
+                ],
+                'lessons' => [],
+            ],
+        ],
+    ]))->name('units.index');
+
+    Route::get('/lessons/{lesson}', fn (string $lesson) => Inertia::render('Admin/LessonBuilder', [
+        'lesson' => [
+            'id' => $lesson,
+            'unit_id' => 'mock-unit-1',
+            'unit_title' => 'Sapaan & Perkenalan Dasar',
+            'unit_order' => 1,
+            'title' => 'Sapaan Pagi dan Malam',
+            'description' => 'Pelajari salam pembuka dan ungkapan sopan santun Bahasa Pasan.',
+            'objective' => 'Pelajar mampu menyapa dengan sopan sesuai waktu.',
+            'order_number' => 1,
+            'content_version' => 1,
+            'status' => 'draft',
+        ],
+        'activities' => [
+            [
+                'id' => 'mock-act-1',
+                'activity_type' => 'material',
+                'title' => 'Pengenalan Salam Hormat',
+                'instruction' => 'Bacalah kosakata dan contoh kalimat berikut.',
+                'order_number' => 1,
+                'is_required' => true,
+                'material' => [
+                    'id' => 'mock-mat-1',
+                    'content' => 'Kata "Tabea" digunakan sebagai salam hormat universal dalam percakapan Bahasa Pasan.',
+                    'explanation' => 'Dipakai baik kepada orang yang lebih tua maupun teman sebaya.',
+                    'estimated_duration' => 60,
+                    'vocabularies' => [
+                        [
+                            'id' => 'mock-voc-1',
+                            'pasan_word' => 'Tabea',
+                            'indonesian_meaning' => 'Salam hormat',
+                            'category' => 'Sapaan',
+                            'source_note' => 'Tuturan umum',
+                            'validation_status' => 'draft',
+                        ],
+                    ],
+                    'examples' => [
+                        [
+                            'id' => 'mock-ex-1',
+                            'pasan_text' => 'Tabea tuama',
+                            'indonesian_translation' => 'Salam hormat bapak',
+                            'order_number' => 1,
+                        ],
+                    ],
+                ],
+                'questions' => [],
+            ],
+            [
+                'id' => 'mock-act-2',
+                'activity_type' => 'exercise',
+                'title' => 'Latihan 4 Tipe Soal',
+                'instruction' => null,
+                'order_number' => 2,
+                'is_required' => true,
+                'material' => null,
+                'questions' => [
+                    [
+                        'id' => 'mock-q-1',
+                        'question_type' => 'multiple_choice',
+                        'question_text' => 'Apa arti ungkapan "Tabea"?',
+                        'question_data' => [
+                            'options' => [
+                                ['id' => 'A', 'label' => 'Salam hormat'],
+                                ['id' => 'B', 'label' => 'Selamat tidur'],
+                            ],
+                        ],
+                        'answer_key' => ['correct_option' => 'A'],
+                        'explanation' => 'Tabea adalah salam hormat Bahasa Pasan.',
+                        'points' => 10,
+                        'order_number' => 1,
+                    ],
+                    [
+                        'id' => 'mock-q-2',
+                        'question_type' => 'word_order',
+                        'question_text' => 'Susun ungkapan "Salam hormat bapak"',
+                        'question_data' => [
+                            'words' => [
+                                ['id' => 'W1', 'text' => 'tuama'],
+                                ['id' => 'W2', 'text' => 'Tabea'],
+                                ['id' => 'W3', 'text' => 'aya'],
+                            ],
+                        ],
+                        'answer_key' => ['correct_order' => ['W2', 'W1']],
+                        'explanation' => 'Urutan sapaan mendahului kata sapaan keluarga.',
+                        'points' => 10,
+                        'order_number' => 2,
+                    ],
+                    [
+                        'id' => 'mock-q-3',
+                        'question_type' => 'matching',
+                        'question_text' => 'Cocokkan kata Pasan dan artinya',
+                        'question_data' => [
+                            'left_items' => [
+                                ['id' => 'L1', 'text' => 'Tabea'],
+                                ['id' => 'L2', 'text' => 'Tuama'],
+                            ],
+                            'right_items' => [
+                                ['id' => 'R1', 'text' => 'Bapak'],
+                                ['id' => 'R2', 'text' => 'Salam hormat'],
+                            ],
+                        ],
+                        'answer_key' => ['pairs' => ['L1' => 'R2', 'L2' => 'R1']],
+                        'explanation' => null,
+                        'points' => 10,
+                        'order_number' => 3,
+                    ],
+                    [
+                        'id' => 'mock-q-4',
+                        'question_type' => 'fill_blank',
+                        'question_text' => 'Lengkapi kalimat sapaan berikut',
+                        'question_data' => [
+                            'template' => '___ tuama!',
+                            'choices' => [
+                                ['id' => 'A', 'label' => 'Tabea'],
+                                ['id' => 'B', 'label' => 'Aya'],
+                            ],
+                        ],
+                        'answer_key' => ['correct_choice' => 'A'],
+                        'explanation' => 'Tabea melengkapi sapaan pembuka.',
+                        'points' => 10,
+                        'order_number' => 4,
+                    ],
+                ],
+            ],
+        ],
+    ]))->name('lessons.edit');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
 ```
 
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (Ikon & Menu Admin di `getNavConfig`)**
-- **Fungsi & Tujuan:** Menambahkan ikon navigasi Admin (`LayoutDashboard`, `Layers`) dan cabang konfigurasi menu `role === 'admin'` pada `getNavConfig(role)`.
-- **Penjelasan Kode:** Mendefinisikan 3 tab bawah mobile dan 3 tautan sidebar desktop (`Ringkasan`, `Kurikulum`, `Kamus`). Properti `matches: ['/admin/units', '/admin/lessons', '/admin/quizzes']` menjaga tab `Kurikulum` tetap aktif saat Admin menyunting pelajaran atau kuis. Menu `Mode Pratinjau` (`/preview`) beserta ikon `Eye` dan banner `isPreview` ditambahkan di **Modul 08** saat Mode Pratinjau dibangun.
-- **Breakdown Query & Skema/Transaksi:** Konfigurasi navigasi sisi klien murni; tidak ada query database.
-
-Lalu pada bagian `<header>` mobile di file yang sama (`resources/js/Layouts/AppLayout.jsx`), tambahkan tombol `Keluar` khusus Admin di sebelah kanan badge XP Learner:
-
-```jsx
-                    <div className="flex items-center gap-2">
-                        {role === 'learner' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-accent text-ink text-xs font-bold">
-                                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                                {user?.total_xp ?? 0} XP
-                            </span>
-                        )}
-                        {/* + TAMBAHKAN tombol keluar mobile untuk peran admin */}
-                        {role === 'admin' && (
-                            <button
-                                type="button"
-                                onClick={handleLogout}
-                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-brand hover:bg-brand-tint"
-                            >
-                                <LogOut className="w-4 h-4" aria-hidden="true" />
-                                <span>Keluar</span>
-                            </button>
-                        )}
-                    </div>
-```
-
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (Tombol Keluar Mobile Admin)**
-- **Fungsi & Tujuan:** Menyediakan tombol keluar di bilah atas mobile bagi pengguna berstatus `admin` karena sidebar desktop tersembunyi di layar kecil.
-- **Penjelasan Kode:** Ketika `role === 'admin'`, tombol `Keluar` merender ikon `LogOut` dan memanggil `handleLogout` (`router.post('/logout')`) dengan tinggi sentuh minimum `min-h-11`. *(Tautan `Pratinjau` di bilah atas mobile ditambahkan pada Modul 08.)*
-- **Breakdown Query & Skema/Transaksi:** Perubahan antarmuka React murni; membaca `props.auth?.user` dari *shared props* Inertia tanpa query tambahan.
+**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Panel Admin)**
+- **Fungsi & Tujuan:** Menyediakan tiga endpoint mock Inertia (`/admin`, `/admin/units`, `/admin/lessons/{lesson}`) agar seluruh UI Panel Admin Kurikulum dan LessonBuilder dapat langsung diuji secara visual di browser tanpa bergantung pada controller dan database kurikulum.
+- **Penjelasan Kode:**
+  - Tetap dibungkus `Route::middleware(['auth', 'role:admin'])` agar login sebagai `admin` (`InitialAdminSeeder`) langsung mengarahkan ke `/admin` dan akun `learner` tetap ditolak `403`.
+  - Mock `LessonBuilder` memuat satu aktivitas `material` (lengkap dengan kosakata dan contoh kalimat) serta satu aktivitas `exercise` berisi keempat tipe soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`) sehingga komponen `QuestionSummary` dan `QuestionEditor` bisa langsung diuji interaktif di browser.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query ke tabel kurikulum, pelajaran, atau soal; seluruh *props* disuplai dari array PHP statis di memori.
 
 ---
 
@@ -2407,263 +1599,1073 @@ export default function LessonBuilder({ lesson, activities }) {
 
 ---
 
-### Task 7.3: Rute Mock Sementara & Checkpoint Visual Browser
+### Task 7.3: Navigasi Admin (`AppLayout.jsx`) & Komponen Pendukung
 
 #### Tujuan dan Konsep
 
-Sebelum membuat Policy, `ContentValidationService`, Request, dan Controller nyata, kita menambahkan rute mock sementara di `routes/web.php` untuk `/admin`, `/admin/units`, dan `/admin/lessons/{lesson}` yang langsung merender halaman Inertia dengan **mock props** statis tanpa query database kurikulum. Dengan demikian, seluruh tampilan Panel Admin dan editor 4 jenis soal bisa langsung diperiksa di browser.
+Sebelum halaman Panel Admin dapat dirender di browser, antarmuka Admin membutuhkan lima komponen fondasi berikut:
 
-> **Catatan Tahap Mock:** Rute mock pada langkah ini hanya melayani `GET` untuk tinjauan visual UI. Aksi tombol `Simpan`, `Terbitkan`, `Naik/Turun`, dan `Hapus` baru aktif secara penuh setelah **Bagian B (Backend Nyata & Integrasi)** selesai dipasang.
+1. **Ringkasan & Editor Soal (`QuestionSummary.jsx` & `QuestionEditor.jsx`):** `QuestionSummary.jsx` merender ringkasan soal beserta kunci jawaban secara aman khusus di sisi Admin, sedangkan `QuestionEditor.jsx` menyediakan formulir dinamis untuk keempat tipe soal terstruktur (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
+2. **Komponen Status & Navigasi Admin (`PageSkeleton.jsx`, `ErrorState.jsx`, & `AppLayout.jsx`):** Menyediakan komponen *loading skeleton* dan kotak galat standar PASANKU, serta menambahkan konfigurasi menu `role === 'admin'` pada `AppLayout.jsx` (`Ringkasan`, `Kurikulum`, `Kamus`, dan tombol `Keluar` di header mobile). *(Tautan dan banner **Mode Pratinjau** `/preview` ditambahkan pada Modul 08 bersama `PreviewController`.)*
 
 #### Berkas yang Dibuat atau Diubah
 
-- `routes/web.php` `[SEMENTARA / MOCK]`
+- `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
+- `resources/js/Components/Admin/QuestionEditor.jsx` `[BARU]`
+- `resources/js/Components/UI/PageSkeleton.jsx` `[BARU]`
+- `resources/js/Components/UI/ErrorState.jsx` `[BARU]`
+- `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `routes/web.php` `[SEMENTARA / MOCK]`
+##### 1. `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
 
-Tambahkan sementara impor `Inertia\Inertia` di bagian atas `routes/web.php`, lalu ganti placeholder `admin.*` dari Modul 01 dengan tiga rute mock Inertia berikut:
+Perbarui `resources/js/Layouts/AppLayout.jsx` dengan menambahkan ikon Admin (`LayoutDashboard`, `Layers`) dan cabang `role === 'admin'` di `getNavConfig(role)` *(tautan Mode Pratinjau `/preview` beserta ikon `Eye` dan banner `isPreview` ditambahkan pada Modul 08 bersama `PreviewController`)*:
 
-```php
-use App\Http\Controllers\WelcomeController;
-use Illuminate\Support\Facades\Route;
-// + SEMENTARA / MOCK: impor Inertia untuk merender mock props Panel Admin di browser
-use Inertia\Inertia;
+```jsx
+import {
+    BookOpen,
+    BookMarked,
+    User,
+    // + TAMBAHKAN dua ikon navigasi Panel Admin
+    LayoutDashboard,
+    Layers,
+    LogOut,
+    CheckCircle2,
+    AlertCircle,
+    Sparkles,
+} from 'lucide-react';
+
+function getNavConfig(role) {
+    // + TAMBAHKAN konfigurasi menu mobile & sidebar khusus Admin (tautan Mode Pratinjau ditambahkan di Modul 08)
+    if (role === 'admin') {
+        return {
+            sectionLabel: 'PANEL ADMIN',
+            mobileTabs: [
+                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
+                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
+                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+            ],
+            sidebarItems: [
+                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
+                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
+                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+            ],
+        };
+    }
+
+    return {
+        sectionLabel: 'BELAJAR PASAN',
 ```
 
-**Penjelasan Kode — `routes/web.php` (Impor Mock Inertia)**
-- **Fungsi & Tujuan:** Memungkinkan closure rute di `routes/web.php` memanggil `Inertia::render(...)` selama fase pratinjau Frontend-First sebelum controller Admin dibuat.
-- **Penjelasan Kode:** Baris `use Inertia\Inertia;` bersifat sementara dan akan dihapus saat integrasi backend nyata pada Task 7.5.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada operasi database.
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (Ikon & Menu Admin di `getNavConfig`)**
+- **Fungsi & Tujuan:** Menambahkan ikon navigasi Admin (`LayoutDashboard`, `Layers`) dan cabang konfigurasi menu `role === 'admin'` pada `getNavConfig(role)`.
+- **Penjelasan Kode:** Mendefinisikan 3 tab bawah mobile dan 3 tautan sidebar desktop (`Ringkasan`, `Kurikulum`, `Kamus`). Properti `matches: ['/admin/units', '/admin/lessons', '/admin/quizzes']` menjaga tab `Kurikulum` tetap aktif saat Admin menyunting pelajaran atau kuis. Menu `Mode Pratinjau` (`/preview`) beserta ikon `Eye` dan banner `isPreview` ditambahkan di **Modul 08** saat Mode Pratinjau dibangun.
+- **Breakdown Query & Skema/Transaksi:** Konfigurasi navigasi sisi klien murni; tidak ada query database.
 
-Selanjutnya, ubah grup rute placeholder `admin.*` menjadi rute mock sementara berikut:
+Lalu pada bagian `<header>` mobile di file yang sama (`resources/js/Layouts/AppLayout.jsx`), tambahkan tombol `Keluar` khusus Admin di sebelah kanan badge XP Learner:
 
-```php
-    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
-    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
-    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
-});
-
-// ~ SEMENTARA / MOCK: ganti placeholder Modul 01 dengan mock props untuk Checkpoint Visual Browser
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', fn () => Inertia::render('Admin/Dashboard', [
-        'pipeline_counts' => [
-            'draft' => 3,
-            'published' => 5,
-        ],
-        'priority_actions' => [
-            [
-                'id' => 'mock-lesson-1',
-                'type' => 'lesson',
-                'title' => 'Sapaan Pagi dan Malam',
-                'unit_title' => 'Sapaan & Perkenalan Dasar',
-                'status' => 'draft',
-                'href' => '/admin/lessons/mock-lesson-1',
-            ],
-            [
-                'id' => 'mock-quiz-1',
-                'type' => 'quiz',
-                'title' => 'Kuis Bagian 1: Sapaan & Perkenalan Dasar',
-                'unit_title' => 'Sapaan & Perkenalan Dasar',
-                'status' => 'draft',
-                'href' => '/admin/quizzes?unit_id=mock-unit-1',
-            ],
-        ],
-        'learner_summary' => [
-            'total_learners' => 12,
-            'completed_lessons' => 48,
-            'published_lessons' => 5,
-        ],
-    ]))->name('dashboard');
-
-    Route::get('/units', fn () => Inertia::render('Admin/Units', [
-        'units' => [
-            [
-                'id' => 'mock-unit-1',
-                'title' => 'Sapaan & Perkenalan Dasar',
-                'description' => 'Mengenal salam hormat dan sapaan sehari-hari dalam Bahasa Pasan.',
-                'order_number' => 1,
-                'status' => 'published',
-                'quiz' => [
-                    'id' => 'mock-quiz-1',
-                    'title' => 'Kuis Bagian 1: Sapaan & Perkenalan Dasar',
-                    'status' => 'draft',
-                    'content_version' => 1,
-                    'questions_count' => 12,
-                ],
-                'lessons' => [
-                    [
-                        'id' => 'mock-lesson-1',
-                        'title' => 'Sapaan Pagi dan Malam',
-                        'order_number' => 1,
-                        'content_version' => 1,
-                        'status' => 'draft',
-                    ],
-                    [
-                        'id' => 'mock-lesson-2',
-                        'title' => 'Menanyakan Kabar dan Nama',
-                        'order_number' => 2,
-                        'content_version' => 2,
-                        'status' => 'published',
-                    ],
-                ],
-            ],
-            [
-                'id' => 'mock-unit-2',
-                'title' => 'Keluarga & Rumah',
-                'description' => 'Kosakata anggota keluarga dan percakapan di rumah.',
-                'order_number' => 2,
-                'status' => 'published',
-                'quiz' => [
-                    'id' => 'mock-quiz-2',
-                    'title' => 'Kuis Bagian 2: Keluarga & Rumah',
-                    'status' => 'draft',
-                    'content_version' => 1,
-                    'questions_count' => 0,
-                ],
-                'lessons' => [],
-            ],
-        ],
-    ]))->name('units.index');
-
-    Route::get('/lessons/{lesson}', fn (string $lesson) => Inertia::render('Admin/LessonBuilder', [
-        'lesson' => [
-            'id' => $lesson,
-            'unit_id' => 'mock-unit-1',
-            'unit_title' => 'Sapaan & Perkenalan Dasar',
-            'unit_order' => 1,
-            'title' => 'Sapaan Pagi dan Malam',
-            'description' => 'Pelajari salam pembuka dan ungkapan sopan santun Bahasa Pasan.',
-            'objective' => 'Pelajar mampu menyapa dengan sopan sesuai waktu.',
-            'order_number' => 1,
-            'content_version' => 1,
-            'status' => 'draft',
-        ],
-        'activities' => [
-            [
-                'id' => 'mock-act-1',
-                'activity_type' => 'material',
-                'title' => 'Pengenalan Salam Hormat',
-                'instruction' => 'Bacalah kosakata dan contoh kalimat berikut.',
-                'order_number' => 1,
-                'is_required' => true,
-                'material' => [
-                    'id' => 'mock-mat-1',
-                    'content' => 'Kata "Tabea" digunakan sebagai salam hormat universal dalam percakapan Bahasa Pasan.',
-                    'explanation' => 'Dipakai baik kepada orang yang lebih tua maupun teman sebaya.',
-                    'estimated_duration' => 60,
-                    'vocabularies' => [
-                        [
-                            'id' => 'mock-voc-1',
-                            'pasan_word' => 'Tabea',
-                            'indonesian_meaning' => 'Salam hormat',
-                            'category' => 'Sapaan',
-                            'source_note' => 'Tuturan umum',
-                            'validation_status' => 'draft',
-                        ],
-                    ],
-                    'examples' => [
-                        [
-                            'id' => 'mock-ex-1',
-                            'pasan_text' => 'Tabea tuama',
-                            'indonesian_translation' => 'Salam hormat bapak',
-                            'order_number' => 1,
-                        ],
-                    ],
-                ],
-                'questions' => [],
-            ],
-            [
-                'id' => 'mock-act-2',
-                'activity_type' => 'exercise',
-                'title' => 'Latihan 4 Tipe Soal',
-                'instruction' => null,
-                'order_number' => 2,
-                'is_required' => true,
-                'material' => null,
-                'questions' => [
-                    [
-                        'id' => 'mock-q-1',
-                        'question_type' => 'multiple_choice',
-                        'question_text' => 'Apa arti ungkapan "Tabea"?',
-                        'question_data' => [
-                            'options' => [
-                                ['id' => 'A', 'label' => 'Salam hormat'],
-                                ['id' => 'B', 'label' => 'Selamat tidur'],
-                            ],
-                        ],
-                        'answer_key' => ['correct_option' => 'A'],
-                        'explanation' => 'Tabea adalah salam hormat Bahasa Pasan.',
-                        'points' => 10,
-                        'order_number' => 1,
-                    ],
-                    [
-                        'id' => 'mock-q-2',
-                        'question_type' => 'word_order',
-                        'question_text' => 'Susun ungkapan "Salam hormat bapak"',
-                        'question_data' => [
-                            'words' => [
-                                ['id' => 'W1', 'text' => 'tuama'],
-                                ['id' => 'W2', 'text' => 'Tabea'],
-                                ['id' => 'W3', 'text' => 'aya'],
-                            ],
-                        ],
-                        'answer_key' => ['correct_order' => ['W2', 'W1']],
-                        'explanation' => 'Urutan sapaan mendahului kata sapaan keluarga.',
-                        'points' => 10,
-                        'order_number' => 2,
-                    ],
-                    [
-                        'id' => 'mock-q-3',
-                        'question_type' => 'matching',
-                        'question_text' => 'Cocokkan kata Pasan dan artinya',
-                        'question_data' => [
-                            'left_items' => [
-                                ['id' => 'L1', 'text' => 'Tabea'],
-                                ['id' => 'L2', 'text' => 'Tuama'],
-                            ],
-                            'right_items' => [
-                                ['id' => 'R1', 'text' => 'Bapak'],
-                                ['id' => 'R2', 'text' => 'Salam hormat'],
-                            ],
-                        ],
-                        'answer_key' => ['pairs' => ['L1' => 'R2', 'L2' => 'R1']],
-                        'explanation' => null,
-                        'points' => 10,
-                        'order_number' => 3,
-                    ],
-                    [
-                        'id' => 'mock-q-4',
-                        'question_type' => 'fill_blank',
-                        'question_text' => 'Lengkapi kalimat sapaan berikut',
-                        'question_data' => [
-                            'template' => '___ tuama!',
-                            'choices' => [
-                                ['id' => 'A', 'label' => 'Tabea'],
-                                ['id' => 'B', 'label' => 'Aya'],
-                            ],
-                        ],
-                        'answer_key' => ['correct_choice' => 'A'],
-                        'explanation' => 'Tabea melengkapi sapaan pembuka.',
-                        'points' => 10,
-                        'order_number' => 4,
-                    ],
-                ],
-            ],
-        ],
-    ]))->name('lessons.edit');
-});
-
-Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+```jsx
+                    <div className="flex items-center gap-2">
+                        {role === 'learner' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-accent text-ink text-xs font-bold">
+                                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                                {user?.total_xp ?? 0} XP
+                            </span>
+                        )}
+                        {/* + TAMBAHKAN tombol keluar mobile untuk peran admin */}
+                        {role === 'admin' && (
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-brand hover:bg-brand-tint"
+                            >
+                                <LogOut className="w-4 h-4" aria-hidden="true" />
+                                <span>Keluar</span>
+                            </button>
+                        )}
+                    </div>
 ```
 
-**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Panel Admin)**
-- **Fungsi & Tujuan:** Menyediakan tiga endpoint mock Inertia (`/admin`, `/admin/units`, `/admin/lessons/{lesson}`) agar seluruh UI Panel Admin Kurikulum dan LessonBuilder dapat langsung diuji secara visual di browser tanpa bergantung pada controller dan database kurikulum.
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (Tombol Keluar Mobile Admin)**
+- **Fungsi & Tujuan:** Menyediakan tombol keluar di bilah atas mobile bagi pengguna berstatus `admin` karena sidebar desktop tersembunyi di layar kecil.
+- **Penjelasan Kode:** Ketika `role === 'admin'`, tombol `Keluar` merender ikon `LogOut` dan memanggil `handleLogout` (`router.post('/logout')`) dengan tinggi sentuh minimum `min-h-11`. *(Tautan `Pratinjau` di bilah atas mobile ditambahkan pada Modul 08.)*
+- **Breakdown Query & Skema/Transaksi:** Perubahan antarmuka React murni; membaca `props.auth?.user` dari *shared props* Inertia tanpa query tambahan.
+##### 2. `resources/js/Components/Admin/QuestionEditor.jsx` `[BARU]`
+
+Buat berkas `resources/js/Components/Admin/QuestionEditor.jsx` dengan isi lengkap berikut:
+
+```jsx
+import React, { useState } from 'react';
+import { Plus, Trash2, AlertCircle, RotateCcw, X } from 'lucide-react';
+import TactileButton from '../UI/TactileButton';
+
+const QUESTION_TYPES = [
+    { value: 'multiple_choice', label: 'Pilihan Ganda (Bahasa Pasan dan Indonesia)' },
+    { value: 'word_order', label: 'Susun Kata' },
+    { value: 'matching', label: 'Mencocokkan Pasangan' },
+    { value: 'fill_blank', label: 'Melengkapi Ungkapan / Kalimat Rumpang' },
+];
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function nextNumericSuffix(items, prefix) {
+    const maxNum = items.reduce((max, item) => {
+        const match = String(item.id || '').match(new RegExp(`^${prefix}(\\d+)$`));
+        const num = match ? Number(match[1]) : 0;
+        return Math.max(max, num);
+    }, 0);
+
+    return maxNum + 1;
+}
+
+function buildInitialState(initialQuestion, unitLessons) {
+    const qType = initialQuestion?.question_type || 'multiple_choice';
+    const qData = initialQuestion?.question_data || {};
+    const aKey = initialQuestion?.answer_key || {};
+
+    return {
+        primary_lesson_id: initialQuestion?.primary_lesson_id || unitLessons?.[0]?.id || '',
+        question_type: qType,
+        question_text: initialQuestion?.question_text || '',
+        explanation: initialQuestion?.explanation || '',
+        points: initialQuestion?.points ?? 10,
+        options: qData.options || [
+            { id: 'A', label: '' },
+            { id: 'B', label: '' },
+            { id: 'C', label: '' },
+            { id: 'D', label: '' },
+        ],
+        correct_option: aKey.correct_option || 'A',
+        words: qData.words || [
+            { id: 'W1', text: '' },
+            { id: 'W2', text: '' },
+            { id: 'W3', text: '' },
+        ],
+        correct_order: aKey.correct_order || [],
+        left_items: qData.left_items || [
+            { id: 'L1', text: '' },
+            { id: 'L2', text: '' },
+            { id: 'L3', text: '' },
+        ],
+        right_items: qData.right_items || [
+            { id: 'R1', text: '' },
+            { id: 'R2', text: '' },
+            { id: 'R3', text: '' },
+        ],
+        pairs: aKey.pairs || { L1: 'R1', L2: 'R2', L3: 'R3' },
+        template: qData.template ?? (initialQuestion ? '___' : ''),
+        choices: qData.choices || [
+            { id: 'A', label: '' },
+            { id: 'B', label: '' },
+            { id: 'C', label: '' },
+        ],
+        correct_choice: aKey.correct_choice || 'A',
+    };
+}
+
+function collectErrorMessages(errors) {
+    if (!errors || typeof errors !== 'object') {
+        return [];
+    }
+
+    return Object.entries(errors)
+        .filter(([key, val]) => Boolean(val) && (
+            key === 'question_type' ||
+            key === 'question_text' ||
+            key === 'points' ||
+            key === 'primary_lesson_id' ||
+            key.startsWith('question_data') ||
+            key.startsWith('answer_key')
+        ))
+        .map(([, val]) => val);
+}
+
+export default function QuestionEditor({
+    initialQuestion = null,
+    unitLessons = null,
+    disabled = false,
+    processing = false,
+    errors = {},
+    onSubmit,
+    onCancel = null,
+    submitLabel = 'Simpan Soal',
+}) {
+    const [form, setForm] = useState(() => buildInitialState(initialQuestion, unitLessons));
+    const errorMessages = collectErrorMessages(errors);
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+
+        let question_data = {};
+        let answer_key = {};
+
+        if (form.question_type === 'multiple_choice') {
+            question_data = { options: form.options };
+            answer_key = { correct_option: form.correct_option };
+        } else if (form.question_type === 'word_order') {
+            question_data = { words: form.words };
+            answer_key = { correct_order: form.correct_order };
+        } else if (form.question_type === 'matching') {
+            question_data = {
+                left_items: form.left_items,
+                right_items: form.right_items,
+            };
+            answer_key = { pairs: form.pairs };
+        } else {
+            question_data = {
+                template: form.template,
+                choices: form.choices,
+            };
+            answer_key = { correct_choice: form.correct_choice };
+        }
+
+        const payload = {
+            question_type: form.question_type,
+            question_text: form.question_text,
+            question_data,
+            answer_key,
+            explanation: form.explanation,
+            points: Number(form.points),
+        };
+
+        if (unitLessons) {
+            payload.primary_lesson_id = form.primary_lesson_id;
+        }
+
+        onSubmit(payload);
+    };
+
+    const addOptionItem = (listKey, correctKey) => {
+        const current = form[listKey];
+        if (current.length >= 6) return;
+        const nextLetter = OPTION_LETTERS[current.length];
+        setForm({
+            ...form,
+            [listKey]: [...current, { id: nextLetter, label: '' }],
+        });
+    };
+
+    const removeOptionItem = (listKey, correctKey, index) => {
+        const current = form[listKey];
+        if (current.length <= 2) return;
+        const removedId = current[index].id;
+        const reindexed = current
+            .filter((_, i) => i !== index)
+            .map((item, idx) => ({ ...item, id: OPTION_LETTERS[idx] }));
+
+        let nextCorrect = form[correctKey];
+        if (nextCorrect === removedId || !reindexed.some((item) => item.id === nextCorrect)) {
+            nextCorrect = reindexed[0].id;
+        } else {
+            const oldIndex = current.findIndex((item) => item.id === nextCorrect);
+            const mappedIndex = oldIndex > index ? oldIndex - 1 : oldIndex;
+            nextCorrect = reindexed[mappedIndex]?.id || reindexed[0].id;
+        }
+
+        setForm({
+            ...form,
+            [listKey]: reindexed,
+            [correctKey]: nextCorrect,
+        });
+    };
+
+    const addMatchingPair = () => {
+        if (form.left_items.length >= 8) return;
+        const nextLeftNum = nextNumericSuffix(form.left_items, 'L');
+        const nextRightNum = nextNumericSuffix(form.right_items, 'R');
+        const leftId = `L${nextLeftNum}`;
+        const rightId = `R${nextRightNum}`;
+        setForm({
+            ...form,
+            left_items: [...form.left_items, { id: leftId, text: '' }],
+            right_items: [...form.right_items, { id: rightId, text: '' }],
+            pairs: { ...form.pairs, [leftId]: rightId },
+        });
+    };
+
+    const removeMatchingPair = (index) => {
+        if (form.left_items.length <= 2) return;
+        const removedLeftId = form.left_items[index].id;
+        const removedRightId = form.right_items[index]?.id;
+        const nextLeft = form.left_items.filter((_, i) => i !== index);
+        const nextRight = form.right_items.filter((_, i) => i !== index);
+
+        const nextPairs = { ...form.pairs };
+        delete nextPairs[removedLeftId];
+
+        const validRightIds = new Set(nextRight.map((r) => r.id));
+        const usedRightIds = new Set(
+            Object.values(nextPairs).filter((rId) => rId !== removedRightId && validRightIds.has(rId))
+        );
+
+        nextLeft.forEach((leftItem) => {
+            const currentRight = nextPairs[leftItem.id];
+            if (!currentRight || currentRight === removedRightId || !validRightIds.has(currentRight)) {
+                const fallbackRight = nextRight.find((r) => !usedRightIds.has(r.id))?.id || nextRight[0]?.id;
+                if (fallbackRight) {
+                    nextPairs[leftItem.id] = fallbackRight;
+                    usedRightIds.add(fallbackRight);
+                }
+            }
+        });
+
+        setForm({
+            ...form,
+            left_items: nextLeft,
+            right_items: nextRight,
+            pairs: nextPairs,
+        });
+    };
+
+    const addWordBlock = () => {
+        if (form.words.length >= 12) return;
+        const nextWordId = `W${nextNumericSuffix(form.words, 'W')}`;
+        setForm({
+            ...form,
+            words: [...form.words, { id: nextWordId, text: '' }],
+        });
+    };
+
+    const removeWordBlock = (index) => {
+        if (form.words.length <= 2) return;
+        const removedId = form.words[index].id;
+        setForm({
+            ...form,
+            words: form.words.filter((_, i) => i !== index),
+            correct_order: form.correct_order.filter((id) => id !== removedId),
+        });
+    };
+
+    const wordMap = Object.fromEntries(form.words.map((w) => [w.id, w]));
+
+    const templateParts = (form.template || '').split('___');
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-4 bg-surface-soft border border-border-subtle rounded-[16px] p-4 sm:p-5">
+            {errorMessages.length > 0 && (
+                <div role="alert" className="p-3 rounded-[12px] bg-brand-tint border border-brand text-xs font-semibold text-brand space-y-1">
+                    {errorMessages.map((msg, idx) => (
+                        <div key={idx} className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{msg}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {unitLessons && (
+                <div>
+                    <label htmlFor="primary_lesson_id" className="block text-sm font-semibold text-ink mb-1">
+                        Pelajaran Sumber Utama (untuk Rekomendasi Remedial)
+                    </label>
+                    <select
+                        id="primary_lesson_id"
+                        value={form.primary_lesson_id}
+                        disabled={disabled}
+                        onChange={(e) => setForm({ ...form, primary_lesson_id: e.target.value })}
+                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                        required
+                    >
+                        {unitLessons.map((lesson) => (
+                            <option key={lesson.id} value={lesson.id}>
+                                Pelajaran {lesson.order_number}: {lesson.title}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                    <label htmlFor="question_type" className="block text-sm font-semibold text-ink mb-1">
+                        Jenis Soal
+                    </label>
+                    <select
+                        id="question_type"
+                        value={form.question_type}
+                        disabled={disabled}
+                        onChange={(e) => setForm({ ...form, question_type: e.target.value })}
+                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                    >
+                        {QUESTION_TYPES.map((t) => (
+                            <option key={t.value} value={t.value}>
+                                {t.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <div>
+                    <label htmlFor="points" className="block text-sm font-semibold text-ink mb-1">
+                        Bobot Poin
+                    </label>
+                    <input
+                        id="points"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={form.points}
+                        disabled={disabled}
+                        onChange={(e) => setForm({ ...form, points: e.target.value })}
+                        className="w-full h-12 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                        required
+                    />
+                </div>
+            </div>
+
+            <div>
+                <label htmlFor="question_text" className="block text-sm font-semibold text-ink mb-1">
+                    Teks Pertanyaan
+                </label>
+                <textarea
+                    id="question_text"
+                    rows={2}
+                    value={form.question_text}
+                    disabled={disabled}
+                    onChange={(e) => setForm({ ...form, question_text: e.target.value })}
+                    placeholder="Tulis pertanyaan dengan jelas"
+                    className="w-full p-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                    required
+                />
+            </div>
+
+            {form.question_type === 'multiple_choice' && (
+                <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-ink">Opsi Jawaban & Kunci Benar (2 sampai 6 opsi)</p>
+                        <button
+                            type="button"
+                            disabled={disabled || form.options.length >= 6}
+                            onClick={() => addOptionItem('options', 'correct_option')}
+                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
+                        >
+                            <Plus className="w-4 h-4" aria-hidden="true" />
+                            Tambah Opsi
+                        </button>
+                    </div>
+                    {form.options.map((opt, idx) => (
+                        <div key={opt.id} className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name="correct_option"
+                                id={`opt_${opt.id}`}
+                                checked={form.correct_option === opt.id}
+                                disabled={disabled}
+                                onChange={() => setForm({ ...form, correct_option: opt.id })}
+                                className="w-4 h-4 accent-success shrink-0"
+                                aria-label={`Jadikan opsi ${opt.id} sebagai kunci benar`}
+                            />
+                            <span className="w-7 text-sm font-bold text-ink">{opt.id}.</span>
+                            <input
+                                type="text"
+                                value={opt.label}
+                                disabled={disabled}
+                                onChange={(e) => {
+                                    const next = [...form.options];
+                                    next[idx] = { ...opt, label: e.target.value };
+                                    setForm({ ...form, options: next });
+                                }}
+                                placeholder={`Teks opsi ${opt.id}`}
+                                className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                                required
+                            />
+                            <button
+                                type="button"
+                                disabled={disabled || form.options.length <= 2}
+                                onClick={() => removeOptionItem('options', 'correct_option', idx)}
+                                aria-label={`Hapus opsi ${opt.id}`}
+                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
+                            >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {form.question_type === 'word_order' && (
+                <div className="space-y-4">
+                    <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-ink">
+                                Daftar Balok Kata (2 sampai 12 kata, boleh termasuk kata pengecoh)
+                            </p>
+                            <button
+                                type="button"
+                                disabled={disabled || form.words.length >= 12}
+                                onClick={addWordBlock}
+                                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
+                            >
+                                <Plus className="w-4 h-4" aria-hidden="true" />
+                                Tambah Balok Kata
+                            </button>
+                        </div>
+
+                        {form.words.map((word, idx) => (
+                            <div key={word.id} className="flex items-center gap-2">
+                                <span className="px-2.5 py-1 rounded-[8px] bg-surface border border-border-subtle text-xs font-bold text-ink shrink-0">
+                                    {word.id}
+                                </span>
+                                <input
+                                    type="text"
+                                    value={word.text}
+                                    disabled={disabled}
+                                    onChange={(e) => {
+                                        const next = [...form.words];
+                                        next[idx] = { ...word, text: e.target.value };
+                                        setForm({ ...form, words: next });
+                                    }}
+                                    placeholder={`Kata / potongan ungkapan (${word.id})`}
+                                    className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    disabled={disabled || form.words.length <= 2}
+                                    onClick={() => removeWordBlock(idx)}
+                                    aria-label={`Hapus balok kata ${word.id}`}
+                                    className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
+                                >
+                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="space-y-2.5 p-3.5 rounded-[12px] bg-surface border border-border-subtle">
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-ink">
+                                Kunci Urutan Benar (klik balok di bawah sesuai urutan)
+                            </p>
+                            {form.correct_order.length > 0 && (
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => setForm({ ...form, correct_order: [] })}
+                                    className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[10px] border border-border-control bg-surface-soft text-xs font-bold text-ink-soft hover:text-ink"
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Atur Ulang Urutan
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="min-h-[54px] p-2.5 rounded-[10px] border border-dashed border-border-control bg-surface-soft flex flex-wrap items-center gap-2">
+                            {form.correct_order.length === 0 ? (
+                                <span className="text-xs text-ink-soft">
+                                    Belum ada urutan terpilih. Pilih minimal 2 balok kata.
+                                </span>
+                            ) : (
+                                form.correct_order.map((wordId, idx) => {
+                                    const item = wordMap[wordId];
+                                    return (
+                                        <button
+                                            key={wordId}
+                                            type="button"
+                                            disabled={disabled}
+                                            onClick={() =>
+                                                setForm({
+                                                    ...form,
+                                                    correct_order: form.correct_order.filter((id) => id !== wordId),
+                                                })
+                                            }
+                                            className="inline-flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-[10px] bg-success-tint border border-success text-xs font-bold text-ink"
+                                        >
+                                            <span>{idx + 1}.</span>
+                                            <span>{item?.text || wordId}</span>
+                                            <X className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                            {form.words.map((word) => {
+                                const isPicked = form.correct_order.includes(word.id);
+                                return (
+                                    <button
+                                        key={word.id}
+                                        type="button"
+                                        disabled={disabled || isPicked}
+                                        onClick={() =>
+                                            setForm({
+                                                ...form,
+                                                correct_order: [...form.correct_order, word.id],
+                                            })
+                                        }
+                                        className={`min-h-11 px-3 py-1.5 rounded-[10px] border text-xs font-bold ${
+                                            isPicked
+                                                ? 'border-dashed border-border-control bg-surface-soft text-ink-soft opacity-45'
+                                                : 'border-border-control bg-surface text-ink hover:bg-surface-highlight'
+                                        }`}
+                                    >
+                                        {word.id}: {word.text || '(kosong)'}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {form.correct_order.length < 2 ? (
+                            <p className="text-xs font-semibold text-brand">
+                                Pilih minimal 2 balok kata untuk menentukan kunci urutan yang benar.
+                            </p>
+                        ) : (
+                            <p className="text-xs text-ink-soft">
+                                Pratinjau kunci:{' '}
+                                <strong className="text-ink">
+                                    {form.correct_order.map((id) => wordMap[id]?.text || id).join(' ')}
+                                </strong>
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {form.question_type === 'matching' && (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-ink">Pasangan Kiri, Kanan, & Kunci (2 sampai 8 pasangan)</p>
+                        <button
+                            type="button"
+                            disabled={disabled || form.left_items.length >= 8}
+                            onClick={addMatchingPair}
+                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
+                        >
+                            <Plus className="w-4 h-4" aria-hidden="true" />
+                            Tambah Pasangan
+                        </button>
+                    </div>
+                    {form.left_items.map((left, idx) => {
+                        const rightItem = form.right_items[idx] || { id: `R${idx + 1}`, text: '' };
+                        return (
+                            <div key={left.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface p-2.5 rounded-[12px] border border-border-subtle">
+                                <div className="sm:col-span-4 flex items-center gap-1.5">
+                                    <span className="px-2 py-1 rounded-[8px] bg-surface-soft border border-border-subtle text-xs font-bold text-ink shrink-0">
+                                        {left.id}
+                                    </span>
+                                    <input
+                                        type="text"
+                                        value={left.text}
+                                        disabled={disabled}
+                                        onChange={(e) => {
+                                            const next = [...form.left_items];
+                                            next[idx] = { ...left, text: e.target.value };
+                                            setForm({ ...form, left_items: next });
+                                        }}
+                                        placeholder={`Kata kiri (${left.id})`}
+                                        className="w-full h-11 px-3 rounded-[10px] border border-border-control text-sm"
+                                        required
+                                    />
+                                </div>
+                                <div className="sm:col-span-4 flex items-center gap-1.5">
+                                    <span className="px-2 py-1 rounded-[8px] bg-surface-soft border border-border-subtle text-xs font-bold text-ink shrink-0">
+                                        {rightItem.id}
+                                    </span>
+                                    <input
+                                        type="text"
+                                        value={rightItem.text}
+                                        disabled={disabled}
+                                        onChange={(e) => {
+                                            const next = [...form.right_items];
+                                            next[idx] = { id: rightItem.id, text: e.target.value };
+                                            setForm({ ...form, right_items: next });
+                                        }}
+                                        placeholder={`Arti kanan (${rightItem.id})`}
+                                        className="w-full h-11 px-3 rounded-[10px] border border-border-control text-sm"
+                                        required
+                                    />
+                                </div>
+                                <select
+                                    value={form.pairs[left.id] || ''}
+                                    disabled={disabled}
+                                    onChange={(e) => setForm({ ...form, pairs: { ...form.pairs, [left.id]: e.target.value } })}
+                                    aria-label={`Pasangan benar untuk ${left.id}`}
+                                    className="sm:col-span-3 h-11 px-2 rounded-[10px] border border-border-control text-sm bg-success-tint text-ink font-semibold"
+                                >
+                                    {form.right_items.map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                            Kunci: {r.id}{r.text ? ` (${r.text})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    disabled={disabled || form.left_items.length <= 2}
+                                    onClick={() => removeMatchingPair(idx)}
+                                    aria-label={`Hapus pasangan ${left.id}`}
+                                    className="sm:col-span-1 inline-flex items-center justify-center min-h-11 text-brand disabled:opacity-40"
+                                >
+                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {form.question_type === 'fill_blank' && (
+                <div className="space-y-3">
+                    <div>
+                        <label htmlFor="template_text" className="block text-sm font-semibold text-ink mb-1">
+                            Kalimat Rumpang (wajib menyertakan <code className="px-1 rounded bg-surface">___</code> untuk bagian kosong)
+                        </label>
+                        <input
+                            id="template_text"
+                            type="text"
+                            value={form.template}
+                            disabled={disabled}
+                            placeholder="Contoh: ___ kabar?"
+                            onChange={(e) => setForm({ ...form, template: e.target.value })}
+                            className="w-full h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm"
+                            required
+                        />
+                        {form.template && !form.template.includes('___') ? (
+                            <p className="mt-1 text-xs font-semibold text-brand">
+                                Tambahkan tanda tiga garis bawah (___) di posisi kata yang harus dilengkapi Pelajar.
+                            </p>
+                        ) : form.template.includes('___') ? (
+                            <div className="mt-2 px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-xs text-ink">
+                                <span className="font-semibold text-ink-soft mr-1.5">Pratinjau:</span>
+                                {templateParts.map((part, idx) => (
+                                    <React.Fragment key={idx}>
+                                        <span>{part}</span>
+                                        {idx < templateParts.length - 1 && (
+                                            <span className="inline-block px-2 py-0.5 mx-1 rounded border border-dashed border-brand text-brand font-bold">
+                                                ......
+                                            </span>
+                                        )}
+                                    </React.Fragment>
+                                ))}
+                            </div>
+                        ) : null}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-ink">Pilihan Pengisi & Kunci Benar (2 sampai 6 pilihan)</p>
+                        <button
+                            type="button"
+                            disabled={disabled || form.choices.length >= 6}
+                            onClick={() => addOptionItem('choices', 'correct_choice')}
+                            className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[12px] border border-border-control bg-surface text-xs font-bold text-ink disabled:opacity-40"
+                        >
+                            <Plus className="w-4 h-4" aria-hidden="true" />
+                            Tambah Pilihan
+                        </button>
+                    </div>
+                    {form.choices.map((ch, idx) => (
+                        <div key={ch.id} className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name="correct_choice"
+                                checked={form.correct_choice === ch.id}
+                                disabled={disabled}
+                                onChange={() => setForm({ ...form, correct_choice: ch.id })}
+                                className="w-4 h-4 accent-success shrink-0"
+                                aria-label={`Jadikan pilihan ${ch.id} sebagai kunci benar`}
+                            />
+                            <span className="w-7 text-sm font-bold text-ink">{ch.id}.</span>
+                            <input
+                                type="text"
+                                value={ch.label}
+                                disabled={disabled}
+                                onChange={(e) => {
+                                    const next = [...form.choices];
+                                    next[idx] = { ...ch, label: e.target.value };
+                                    setForm({ ...form, choices: next });
+                                }}
+                                placeholder={`Pilihan ${ch.id}`}
+                                className="flex-1 h-11 px-3 rounded-[12px] border border-border-control bg-surface text-sm"
+                                required
+                            />
+                            <button
+                                type="button"
+                                disabled={disabled || form.choices.length <= 2}
+                                onClick={() => removeOptionItem('choices', 'correct_choice', idx)}
+                                aria-label={`Hapus pilihan ${ch.id}`}
+                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-brand disabled:opacity-40"
+                            >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            <div>
+                <label htmlFor="explanation" className="block text-sm font-semibold text-ink mb-1">
+                    Pembahasan Jawaban (opsional)
+                </label>
+                <textarea
+                    id="explanation"
+                    rows={2}
+                    value={form.explanation}
+                    disabled={disabled}
+                    onChange={(e) => setForm({ ...form, explanation: e.target.value })}
+                    placeholder="Ditampilkan setelah Pelajar menyelesaikan soal"
+                    className="w-full p-3 rounded-[12px] border border-border-control bg-surface text-sm text-ink"
+                />
+            </div>
+
+            <div className="flex flex-wrap gap-2 justify-end">
+                {onCancel && (
+                    <TactileButton variant="neutral" onClick={onCancel}>
+                        Batal
+                    </TactileButton>
+                )}
+                <TactileButton type="submit" variant="brand" disabled={disabled || processing}>
+                    {processing ? 'Menyimpan...' : submitLabel}
+                </TactileButton>
+            </div>
+        </form>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/Admin/QuestionEditor.jsx`**
+- **Fungsi & Tujuan:** Komponen formulir dinamis terpadu yang dipakai ulang di `LessonBuilder.jsx` maupun `Quizzes.jsx` (Modul 08) untuk membuat dan mengubah soal dari keempat tipe terstruktur (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
 - **Penjelasan Kode:**
-  - Tetap dibungkus `Route::middleware(['auth', 'role:admin'])` agar login sebagai `admin` (`InitialAdminSeeder`) langsung mengarahkan ke `/admin` dan akun `learner` tetap ditolak `403`.
-  - Mock `LessonBuilder` memuat satu aktivitas `material` (lengkap dengan kosakata dan contoh kalimat) serta satu aktivitas `exercise` berisi keempat tipe soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`) sehingga komponen `QuestionSummary` dan `QuestionEditor` bisa langsung diuji interaktif di browser.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query ke tabel kurikulum, pelajaran, atau soal; seluruh *props* disuplai dari array PHP statis di memori.
+  - `buildInitialState(initialQuestion, unitLessons)`: Menyiapkan nilai awal form (mode tambah maupun mode ubah) beserta nilai bawaan untuk opsi Pilihan Ganda (A–D), balok kata `W1..W3`, pasangan kiri/kanan `L1..L3`/`R1..R3`, serta kalimat rumpang & pilihan pengisi. Jika prop `unitLessons` diberikan (khusus Kuis Bagian), otomatis menyertakan field `primary_lesson_id`.
+  - `removeOptionItem()`, `removeMatchingPair()`, dan `removeWordBlock()`: Menjaga keutuhan ID serta memetakan ulang kunci jawaban secara otomatis apabila item yang dihapus adalah kunci jawaban aktif (misalnya menggeser `correct_option` atau mencari pasangan `right_items` cadangan yang belum dipakai).
+  - Pada tipe `word_order`, Admin memilih urutan kunci secara visual dengan mengeklik balok kata sehingga `correct_order` selalu terisi ID valid tanpa mengetik manual.
+  - Pada tipe `fill_blank`, komponen menampilkan pratinjau visual bagian kosong `......` setiap kali template mengandung tanda `___`.
+  - `collectErrorMessages(errors)`: Menyaring pesan galat Inertia untuk field soal agar tampil terpusat di kotak peringatan `role="alert"` pada bagian atas formulir.
+- **Breakdown Query & Skema/Transaksi:** Komponen klien murni; saat submit, ia menyusun payload terstruktur `{ question_type, question_text, question_data, answer_key, explanation, points }` (plus `primary_lesson_id` bila di Kuis Bagian) dan mengirimkannya melalui callback `onSubmit(payload)` ke rute backend.
+
+##### 3. `resources/js/Components/UI/QuestionSummary.jsx` `[BARU]`
+
+Buat berkas `resources/js/Components/UI/QuestionSummary.jsx` dengan isi lengkap berikut:
+
+```jsx
+import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
+
+const QUESTION_TYPE_LABELS = {
+    multiple_choice: 'Pilihan Ganda',
+    word_order: 'Susun Kata',
+    matching: 'Mencocokkan Pasangan',
+    fill_blank: 'Melengkapi Kalimat Rumpang',
+};
+
+export function questionTypeLabel(type) {
+    return QUESTION_TYPE_LABELS[type] ?? type;
+}
+
+export default function QuestionSummary({ question }) {
+    const qType = question.question_type;
+    const qData = question.question_data || {};
+    const aKey = question.answer_key || {};
+
+    if (qType === 'multiple_choice') {
+        const correctId = aKey.correct_option;
+        const options = qData.options || [];
+
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {options.map((opt) => {
+                    const isCorrect = opt.id === correctId;
+                    return (
+                        <div
+                            key={opt.id}
+                            className={`px-3 py-2 rounded-[10px] border text-sm flex items-center justify-between gap-2 ${
+                                isCorrect
+                                    ? 'bg-success-tint border-success text-ink font-semibold'
+                                    : 'bg-surface border-border-subtle text-ink-soft'
+                            }`}
+                        >
+                            <span>
+                                <strong className="mr-1.5">{opt.id}.</strong>
+                                {opt.label}
+                            </span>
+                            {isCorrect && <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    if (qType === 'word_order') {
+        const words = qData.words || [];
+        const wordMap = Object.fromEntries(words.map((w) => [w.id, w.text]));
+        const correctOrder = aKey.correct_order || [];
+
+        return (
+            <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                    {words.map((w) => {
+                        const isUsed = correctOrder.includes(w.id);
+                        return (
+                            <span
+                                key={w.id}
+                                className={`px-2.5 py-1 rounded-[8px] border text-xs ${
+                                    isUsed
+                                        ? 'bg-surface border-border-control text-ink font-semibold'
+                                        : 'bg-surface-soft border-border-subtle text-ink-soft'
+                                }`}
+                            >
+                                {w.text}
+                            </span>
+                        );
+                    })}
+                </div>
+                {correctOrder.length > 0 && (
+                    <div className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex items-center justify-between gap-2 text-ink">
+                        <span>
+                            <strong>Kunci urutan:</strong>{' '}
+                            {correctOrder.map((id) => wordMap[id] || id).join(' ')}
+                        </span>
+                        <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (qType === 'matching') {
+        const leftItems = qData.left_items || [];
+        const rightMap = Object.fromEntries((qData.right_items || []).map((r) => [r.id, r.text]));
+        const pairs = aKey.pairs || {};
+
+        return (
+            <div className="space-y-1.5">
+                {leftItems.map((left) => {
+                    const rightId = pairs[left.id];
+                    return (
+                        <div
+                            key={left.id}
+                            className="px-3 py-2 rounded-[10px] bg-success-tint border border-success text-sm flex flex-wrap items-center justify-between gap-2 text-ink"
+                        >
+                            <span className="font-semibold">{left.text}</span>
+                            <span className="text-xs font-bold text-success">
+                                Pasangan: {rightMap[rightId] || rightId || '-'}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    if (qType === 'fill_blank') {
+        const correctChoiceId = aKey.correct_choice;
+        const choices = qData.choices || [];
+
+        return (
+            <div className="space-y-2">
+                <p className="px-3 py-2 rounded-[10px] bg-surface border border-border-subtle text-sm text-ink font-medium">
+                    Kalimat: {qData.template || '___'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    {choices.map((ch) => {
+                        const isCorrect = ch.id === correctChoiceId;
+                        return (
+                            <span
+                                key={ch.id}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs ${
+                                    isCorrect
+                                        ? 'bg-success-tint border-success text-ink font-bold'
+                                        : 'bg-surface border-border-subtle text-ink-soft'
+                                }`}
+                            >
+                                <span>
+                                    {ch.id}. {ch.label}
+                                </span>
+                                {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />}
+                            </span>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    return null;
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/QuestionSummary.jsx`**
+- **Fungsi & Tujuan:** Komponen tampilan ringkas khusus Admin untuk meninjau butir soal beserta kunci jawabannya secara visual untuk keempat jenis soal (`multiple_choice`, `word_order`, `matching`, `fill_blank`).
+- **Penjelasan Kode:**
+  - Mengekspor helper `questionTypeLabel(type)` yang memetakan nilai enum `question_type` ke label berbahasa Indonesia.
+  - Untuk setiap tipe soal, komponen menyorot kunci jawaban benar dengan warna `bg-success-tint`, border `border-success`, serta ikon `CheckCircle2` (status tidak hanya bergantung pada warna).
+  - Pada `word_order`, `wordMap` menerjemahkan ID balok kata di `correct_order` menjadi kalimat utuh yang mudah dibaca saat meninjau soal.
+- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni; menerima prop `question` dari rute mock (Bagian A) maupun controller Admin (Bagian B), dan tidak pernah digunakan di halaman Pelajar.
+
+##### 4. `resources/js/Components/UI/PageSkeleton.jsx` `[BARU]`
+
+Buat berkas `resources/js/Components/UI/PageSkeleton.jsx` dengan isi lengkap berikut:
+
+```jsx
+import React from 'react';
+
+export default function PageSkeleton({ rows = 3, label = 'Memuat data...' }) {
+    return (
+        <div className="space-y-4" aria-busy="true" aria-label={label}>
+            <div className="h-8 w-52 rounded-[12px] bg-surface-soft animate-pulse" />
+            <div className="space-y-3">
+                {Array.from({ length: rows }).map((_, index) => (
+                    <div
+                        key={index}
+                        className="p-5 rounded-[16px] bg-surface-soft border border-border-subtle space-y-2.5 animate-pulse"
+                    >
+                        <div className="h-4 w-2/5 rounded bg-border-subtle" />
+                        <div className="h-3.5 w-4/5 rounded bg-border-subtle" />
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/PageSkeleton.jsx`**
+- **Fungsi & Tujuan:** Komponen *loading skeleton* standar PASANKU untuk menampilkan kerangka kartu beranimasi saat data halaman sedang dimuat.
+- **Penjelasan Kode:** Menerima prop `rows` (default `3`) dan `label` untuk atribut aksesibilitas `aria-busy="true"` serta `aria-label`. Memakai token warna hangat `bg-surface-soft`, `border-border-subtle`, dan `bg-border-subtle`.
+- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni tanpa operasi data.
+
+##### 5. `resources/js/Components/UI/ErrorState.jsx` `[BARU]`
+
+Buat berkas `resources/js/Components/UI/ErrorState.jsx` dengan isi lengkap berikut:
+
+```jsx
+import React from 'react';
+import { AlertCircle } from 'lucide-react';
+import TactileButton from './TactileButton';
+
+export default function ErrorState({
+    title = 'Terjadi kendala',
+    message = 'Permintaan tidak dapat diproses saat ini. Silakan coba kembali.',
+    backHref = '/',
+    backLabel = 'Kembali',
+}) {
+    return (
+        <div
+            role="alert"
+            className="bg-brand-tint border border-brand rounded-[16px] p-6 flex flex-col sm:flex-row sm:items-center gap-4"
+        >
+            <div className="flex items-start gap-3 flex-1">
+                <AlertCircle className="w-6 h-6 text-brand shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1">
+                    <h2 className="font-display text-lg font-bold text-ink">{title}</h2>
+                    <p className="text-sm text-ink-soft">{message}</p>
+                </div>
+            </div>
+            {backHref && (
+                <TactileButton variant="neutral" href={backHref} className="shrink-0">
+                    {backLabel}
+                </TactileButton>
+            )}
+        </div>
+    );
+}
+```
+
+**Penjelasan Kode — `resources/js/Components/UI/ErrorState.jsx`**
+- **Fungsi & Tujuan:** Komponen status galat standar PASANKU dengan `role="alert"` dan tombol kembali opsional.
+- **Penjelasan Kode:** Menampilkan ikon `AlertCircle` dalam kotak `bg-brand-tint border-brand`, judul, pesan penjelas, serta tombol `TactileButton` varian `neutral` ketika `backHref` diberikan.
+- **Breakdown Query & Skema/Transaksi:** Komponen presentasi React murni tanpa operasi data.
+
 
 #### Checkpoint Visual Browser (Bagian A)
 
@@ -2698,477 +2700,11 @@ Buka browser dan verifikasi daftar pemeriksaan visual berikut:
 
 ## Bagian B — Backend Nyata & Integrasi
 
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
+
 Setelah seluruh antarmuka Panel Admin tervalidasi di browser, sekarang kita membangun lapisan keamanan (Policy), logika bisnis terpusat (`ContentValidationService`), validasi struktur soal (`SaveQuestionRequest`), tiga Controller Admin, dan menyambungkannya ke `routes/web.php` untuk menggantikan rute mock.
 
-### Task 7.4: Policy Admin, `ContentValidationService` & `SaveQuestionRequest`
-
-#### Tujuan dan Konsep
-
-Seluruh rute pengelolaan kurikulum dan kuis harus terlindungi oleh otorisasi sisi server (`Policy`) serta aturan bisnis yang terpusat di `app/Services/`:
-
-1. **`LessonPolicy` & `QuizPolicy`:** Memastikan hanya pengguna aktif (`is_active = true`) dengan peran `UserRole::Admin` yang dapat mengelola (`manage`) maupun menguji pratinjau (`preview`) pelajaran dan kuis bagian.
-2. **`ContentValidationService`:** Menegakkan alur penerbitan konten langsung (`draft ⇄ published`) tanpa antrean tinjauan terpisah: menaikkan versi otomatis + reset ke `draft` ketika konten `published` disunting (`bumpVersionIfPublished` dan `prepareForEdit`), memvalidasi kelengkapan konten langsung di server sebelum menerbitkan (`publish`: `Lesson` wajib memiliki minimal 1 aktivitas dan setiap aktivitas latihan minimal 1 soal; `UnitQuiz` wajib memiliki 15–20 soal dengan `primary_lesson_id` di bagian yang sama), mengembalikan konten terbit ke draf (`unpublish`), serta menyinkronkan status kosakata materi (`syncLessonVocabulariesStatus`).
-3. **`SaveQuestionRequest`:** Memvalidasi struktur JSON `question_data` dan `answer_key` untuk keempat tipe soal terstruktur, serta memvalidasi kepemilikan `primary_lesson_id` di bagian yang sama ketika menyimpan soal Kuis Bagian.
-
-#### Berkas yang Dibuat atau Diubah
-
-- `app/Policies/LessonPolicy.php` `[BARU]`
-- `app/Policies/QuizPolicy.php` `[BARU]`
-- `app/Services/ContentValidationService.php` `[BARU]`
-- `app/Http/Requests/Admin/SaveQuestionRequest.php` `[BARU]`
-
-#### Langkah dan Kode Lengkap
-
-##### 1. `app/Policies/LessonPolicy.php` `[BARU]`
-
-Buat berkas `app/Policies/LessonPolicy.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Policies;
-
-use App\Enums\UserRole;
-use App\Models\User;
-
-class LessonPolicy
-{
-    public function manage(User $user): bool
-    {
-        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
-    }
-
-    public function preview(User $user): bool
-    {
-        return $user->profile?->is_active
-            && $user->profile->role === UserRole::Admin;
-    }
-}
-```
-
-**Penjelasan Kode — `app/Policies/LessonPolicy.php`**
-- **Fungsi & Tujuan:** Kebijakan otorisasi Laravel (*Policy*) untuk mengatur hak pengelolaan pelajaran di Panel Admin dan hak akses pratinjau pelajaran tanpa menyimpan progres.
-- **Penjelasan Kode:**
-  - `manage(User $user)`: Memastikan pengguna memiliki profil aktif (`$user->profile?->is_active`) dan berperan `UserRole::Admin` sebelum diizinkan mengelola pelajaran.
-  - `preview(User $user)`: Mengizinkan pengguna aktif dengan peran `UserRole::Admin` untuk membuka Mode Pratinjau pelajaran (`/preview`).
-- **Breakdown Query & Skema/Transaksi:** Mengakses relasi `$user->profile` untuk membaca atribut `is_active` dan `role` pada pemeriksaan otorisasi di server (tanpa transaksi tulis).
-
-##### 2. `app/Policies/QuizPolicy.php` `[BARU]`
-
-Buat berkas `app/Policies/QuizPolicy.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Policies;
-
-use App\Enums\UserRole;
-use App\Models\User;
-
-class QuizPolicy
-{
-    public function manage(User $user): bool
-    {
-        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
-    }
-
-    public function preview(User $user): bool
-    {
-        return $user->profile?->is_active
-            && $user->profile->role === UserRole::Admin;
-    }
-}
-```
-
-**Penjelasan Kode — `app/Policies/QuizPolicy.php`**
-- **Fungsi & Tujuan:** Kebijakan otorisasi Laravel untuk mengatur hak pengelolaan Kuis Bagian serta hak simulasi pratinjau kuis oleh Admin.
-- **Penjelasan Kode:**
-  - `manage(User $user)` dan `preview(User $user)`: Keduanya mengembalikan `true` hanya jika `$user->profile?->is_active` bernilai benar dan peran profil adalah `UserRole::Admin`.
-- **Breakdown Query & Skema/Transaksi:** Membaca relasi `$user->profile` untuk mengevaluasi `is_active` dan `role` pada sisi server (tanpa operasi tulis).
-
-##### 3. `app/Services/ContentValidationService.php` `[BARU]`
-
-Buat berkas `app/Services/ContentValidationService.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Services;
-
-use App\Enums\ActivityType;
-use App\Enums\ContentStatus;
-use App\Models\Lesson;
-use App\Models\UnitQuiz;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-
-class ContentValidationService
-{
-    public function bumpVersionIfPublished(Lesson|UnitQuiz $model): void
-    {
-        if ($model->status !== ContentStatus::Published) {
-            return;
-        }
-
-        DB::transaction(function () use ($model) {
-            $model->update([
-                'content_version' => $model->content_version + 1,
-                'status' => ContentStatus::Draft,
-            ]);
-        });
-    }
-
-    public function prepareForEdit(Lesson|UnitQuiz $model): void
-    {
-        $this->bumpVersionIfPublished($model);
-    }
-
-    public function publish(Lesson|UnitQuiz $model): void
-    {
-        if ($model instanceof Lesson) {
-            $activities = $model->activities()->withCount('questions')->get();
-
-            if ($activities->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'activities' => 'Pelajaran wajib memiliki minimal 1 aktivitas sebelum diterbitkan.',
-                ]);
-            }
-
-            $emptyExercise = $activities->first(
-                fn ($activity) => $activity->activity_type === ActivityType::Exercise && $activity->questions_count < 1
-            );
-
-            if ($emptyExercise) {
-                throw ValidationException::withMessages([
-                    'questions' => "Aktivitas latihan \"{$emptyExercise->title}\" wajib memiliki minimal 1 soal sebelum diterbitkan.",
-                ]);
-            }
-        }
-
-        if ($model instanceof UnitQuiz) {
-            $questions = $model->questions()->with('primaryLesson:id,unit_id')->get();
-            $count = $questions->count();
-
-            if ($count < 15 || $count > 20) {
-                throw ValidationException::withMessages([
-                    'questions' => "Kuis Bagian wajib memiliki 15 sampai 20 soal sebelum diterbitkan (saat ini: {$count} soal).",
-                ]);
-            }
-
-            $invalidLesson = $questions->first(
-                fn ($q) => ! $q->primaryLesson || $q->primaryLesson->unit_id !== $model->unit_id
-            );
-
-            if ($invalidLesson) {
-                throw ValidationException::withMessages([
-                    'primary_lesson_id' => 'Setiap soal kuis wajib dipetakan ke satu pelajaran di bagian yang sama.',
-                ]);
-            }
-        }
-
-        DB::transaction(function () use ($model) {
-            $model->update(['status' => ContentStatus::Published]);
-
-            if ($model instanceof Lesson) {
-                $this->syncLessonVocabulariesStatus($model, ContentStatus::Published);
-            }
-        });
-    }
-
-    public function unpublish(Lesson|UnitQuiz $model): void
-    {
-        DB::transaction(function () use ($model) {
-            $model->update(['status' => ContentStatus::Draft]);
-
-            if ($model instanceof Lesson) {
-                $this->syncLessonVocabulariesStatus($model, ContentStatus::Draft);
-            }
-        });
-    }
-
-    private function syncLessonVocabulariesStatus(Lesson $lesson, ContentStatus $targetStatus): void
-    {
-        $lesson->loadMissing('activities.material.vocabularies');
-
-        foreach ($lesson->activities as $activity) {
-            if (! $activity->material) {
-                continue;
-            }
-
-            foreach ($activity->material->vocabularies as $vocab) {
-                $vocab->update(['validation_status' => $targetStatus]);
-            }
-        }
-    }
-}
-```
-
-**Penjelasan Kode — `app/Services/ContentValidationService.php`**
-- **Fungsi & Tujuan:** Pusat logika domain untuk siklus hidup penerbitan langsung (`draft ⇄ published`) dan validasi kelengkapan konten (`Lesson` dan `UnitQuiz`) di sisi server.
-- **Penjelasan Kode:**
-  - `bumpVersionIfPublished(Lesson|UnitQuiz $model)`: Mengembalikan lebih awal bila status bukan `Published`; jika `Published`, menaikkan `content_version` sebesar `1` dan mengembalikan `status` ke `ContentStatus::Draft` agar revisi konten terbit perlu diterbitkan ulang dan tercatat sebagai versi baru di `learner_lesson_progress`.
-  - `prepareForEdit(Lesson|UnitQuiz $model)`: Helper yang dipanggil sebelum aksi mutasi Admin di `LessonBuilderController` (dan `Admin\QuizController` di Modul 08) untuk menjalankan `bumpVersionIfPublished()`.
-  - `publish(Lesson|UnitQuiz $model)`: Memvalidasi kelengkapan konten secara langsung sebelum menerbitkan:
-    - Untuk `Lesson`: wajib memiliki minimal 1 aktivitas (`'activities'`) dan setiap aktivitas bertipe `ActivityType::Exercise` wajib memiliki `questions_count >= 1` (`'questions'`).
-    - Untuk `UnitQuiz`: wajib memiliki 15–20 soal (`'questions'`) dan setiap soal wajib memetakan `primary_lesson_id` di `unit_id` yang sama (`'primary_lesson_id'`).
-  - `unpublish(Lesson|UnitQuiz $model)`: Mengembalikan status `Lesson` atau `UnitQuiz` ke `ContentStatus::Draft` tanpa menaikkan `content_version`, serta mengembalikan status kosakata materinya ke `Draft`.
-  - `syncLessonVocabulariesStatus(Lesson $lesson, ContentStatus $targetStatus)`: Menyelaraskan `validation_status` seluruh kosakata pada aktivitas materi milik `Lesson` ke `Published` saat terbit atau `Draft` saat dikembalikan ke draf.
-- **Breakdown Query & Skema/Transaksi:**
-  - `publish()` pada `Lesson` memakai `$model->activities()->withCount('questions')->get()` untuk memeriksa jumlah soal per aktivitas latihan dalam satu query efisien; pada `UnitQuiz` memakai `$model->questions()->with('primaryLesson:id,unit_id')->get()`.
-  - `bumpVersionIfPublished()`, `publish()`, dan `unpublish()` membungkus perubahan status model serta sinkronisasi `vocabularies` di dalam `DB::transaction()` agar selalu atomik.
-  - `syncLessonVocabulariesStatus()` memakai `$lesson->loadMissing('activities.material.vocabularies')` guna menghindari query berulang apabila relasi sudah dimuat.
-
-##### 4. `app/Http/Requests/Admin/SaveQuestionRequest.php` `[BARU]`
-
-Buat berkas `app/Http/Requests/Admin/SaveQuestionRequest.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Http\Requests\Admin;
-
-use App\Enums\QuestionType;
-use App\Models\QuizQuestion;
-use App\Models\UnitQuiz;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
-
-class SaveQuestionRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    public function rules(): array
-    {
-        $rules = [
-            'question_type' => ['required', Rule::enum(QuestionType::class)],
-            'question_text' => ['required', 'string'],
-            'question_data' => ['required', 'array'],
-            'answer_key' => ['required', 'array'],
-            'explanation' => ['nullable', 'string'],
-            'points' => ['required', 'numeric', 'min:1', 'max:100'],
-        ];
-
-        $unitId = $this->resolveQuizUnitId();
-        if ($unitId !== null) {
-            $rules['primary_lesson_id'] = [
-                'required',
-                'uuid',
-                Rule::exists('lessons', 'id')->where(fn ($q) => $q->where('unit_id', $unitId)),
-            ];
-        }
-
-        $type = QuestionType::tryFrom((string) $this->input('question_type'));
-
-        if ($type === QuestionType::MultipleChoice) {
-            $rules['question_data.options'] = ['required', 'array', 'min:2', 'max:6'];
-            $rules['question_data.options.*.id'] = ['required', 'string', 'max:10'];
-            $rules['question_data.options.*.label'] = ['required', 'string', 'max:255'];
-            $rules['answer_key.correct_option'] = ['required', 'string'];
-        } elseif ($type === QuestionType::WordOrder) {
-            $rules['question_data.words'] = ['required', 'array', 'min:2', 'max:12'];
-            $rules['question_data.words.*.id'] = ['required', 'string', 'max:10'];
-            $rules['question_data.words.*.text'] = ['required', 'string', 'max:120'];
-            $rules['answer_key.correct_order'] = ['required', 'array', 'min:2'];
-            $rules['answer_key.correct_order.*'] = ['required', 'string', 'max:10'];
-        } elseif ($type === QuestionType::Matching) {
-            $rules['question_data.left_items'] = ['required', 'array', 'min:2', 'max:8'];
-            $rules['question_data.left_items.*.id'] = ['required', 'string', 'max:10'];
-            $rules['question_data.left_items.*.text'] = ['required', 'string', 'max:255'];
-            $rules['question_data.right_items'] = ['required', 'array', 'min:2', 'max:8'];
-            $rules['question_data.right_items.*.id'] = ['required', 'string', 'max:10'];
-            $rules['question_data.right_items.*.text'] = ['required', 'string', 'max:255'];
-            $rules['answer_key.pairs'] = ['required', 'array', 'min:2'];
-            $rules['answer_key.pairs.*'] = ['required', 'string'];
-        } elseif ($type === QuestionType::FillBlank) {
-            $rules['question_data.template'] = ['required', 'string'];
-            $rules['question_data.choices'] = ['required', 'array', 'min:2', 'max:6'];
-            $rules['question_data.choices.*.id'] = ['required', 'string', 'max:10'];
-            $rules['question_data.choices.*.label'] = ['required', 'string', 'max:255'];
-            $rules['answer_key.correct_choice'] = ['required', 'string'];
-        }
-
-        return $rules;
-    }
-
-    public function after(): array
-    {
-        return [
-            function (Validator $validator): void {
-                $type = QuestionType::tryFrom((string) $this->input('question_type'));
-                if ($type === null) {
-                    return;
-                }
-
-                if ($type === QuestionType::MultipleChoice) {
-                    $this->validateMultipleChoice($validator);
-                } elseif ($type === QuestionType::WordOrder) {
-                    $this->validateWordOrder($validator);
-                } elseif ($type === QuestionType::Matching) {
-                    $this->validateMatching($validator);
-                } elseif ($type === QuestionType::FillBlank) {
-                    $this->validateFillBlank($validator);
-                }
-            },
-        ];
-    }
-
-    private function resolveQuizUnitId(): ?string
-    {
-        $quiz = $this->route('quiz');
-        if ($quiz instanceof UnitQuiz) {
-            return $quiz->unit_id;
-        }
-
-        $question = $this->route('question');
-        if ($question instanceof QuizQuestion) {
-            return $question->quiz?->unit_id;
-        }
-
-        return null;
-    }
-
-    private function validateMultipleChoice(Validator $validator): void
-    {
-        $options = $this->input('question_data.options', []);
-        if (! is_array($options)) {
-            return;
-        }
-
-        $optionIds = array_map(fn ($opt) => (string) ($opt['id'] ?? ''), $options);
-        if (count($optionIds) !== count(array_unique($optionIds))) {
-            $validator->errors()->add('question_data.options', 'Setiap opsi jawaban harus memiliki ID yang unik.');
-        }
-
-        $correct = (string) $this->input('answer_key.correct_option', '');
-        if ($correct !== '' && ! in_array($correct, $optionIds, true)) {
-            $validator->errors()->add('answer_key.correct_option', 'Kunci jawaban harus merujuk ke salah satu ID opsi yang tersedia.');
-        }
-    }
-
-    private function validateWordOrder(Validator $validator): void
-    {
-        $words = $this->input('question_data.words', []);
-        $correctOrder = $this->input('answer_key.correct_order', []);
-
-        if (! is_array($words) || ! is_array($correctOrder)) {
-            return;
-        }
-
-        $wordIds = array_map(fn ($word) => (string) ($word['id'] ?? ''), $words);
-        if (count($wordIds) !== count(array_unique($wordIds))) {
-            $validator->errors()->add('question_data.words', 'Setiap balok kata harus memiliki ID yang unik.');
-        }
-
-        $normalizedOrder = array_map('strval', $correctOrder);
-        if (count($normalizedOrder) !== count(array_unique($normalizedOrder))) {
-            $validator->errors()->add('answer_key.correct_order', 'Setiap balok kata pada kunci urutan hanya boleh digunakan satu kali.');
-
-            return;
-        }
-
-        foreach ($normalizedOrder as $wordId) {
-            if (! in_array($wordId, $wordIds, true)) {
-                $validator->errors()->add('answer_key.correct_order', 'Kunci urutan harus merujuk ke ID balok kata yang tersedia.');
-
-                return;
-            }
-        }
-    }
-
-    private function validateMatching(Validator $validator): void
-    {
-        $leftItems = $this->input('question_data.left_items', []);
-        $rightItems = $this->input('question_data.right_items', []);
-        $pairs = $this->input('answer_key.pairs', []);
-
-        if (! is_array($leftItems) || ! is_array($rightItems) || ! is_array($pairs)) {
-            return;
-        }
-
-        if (count($leftItems) !== count($rightItems)) {
-            $validator->errors()->add('question_data.right_items', 'Jumlah item kiri dan kanan harus sama.');
-            return;
-        }
-
-        $leftIds = array_map(fn ($item) => (string) ($item['id'] ?? ''), $leftItems);
-        $rightIds = array_map(fn ($item) => (string) ($item['id'] ?? ''), $rightItems);
-
-        if (count($leftIds) !== count(array_unique($leftIds))) {
-            $validator->errors()->add('question_data.left_items', 'Setiap item kiri harus memiliki ID yang unik.');
-        }
-
-        if (count($rightIds) !== count(array_unique($rightIds))) {
-            $validator->errors()->add('question_data.right_items', 'Setiap item kanan harus memiliki ID yang unik.');
-        }
-
-        if (count($pairs) !== count($leftIds)) {
-            $validator->errors()->add('answer_key.pairs', 'Setiap item kiri harus dipasangkan tepat satu ke item kanan.');
-            return;
-        }
-
-        $usedRightIds = [];
-        foreach ($leftIds as $leftId) {
-            if (! array_key_exists($leftId, $pairs)) {
-                $validator->errors()->add('answer_key.pairs', "Pasangan kunci untuk {$leftId} belum ditentukan.");
-                return;
-            }
-
-            $targetRightId = (string) $pairs[$leftId];
-            if (! in_array($targetRightId, $rightIds, true)) {
-                $validator->errors()->add('answer_key.pairs', "Target pasangan {$targetRightId} untuk {$leftId} tidak valid.");
-                return;
-            }
-
-            if (in_array($targetRightId, $usedRightIds, true)) {
-                $validator->errors()->add('answer_key.pairs', 'Setiap item kanan hanya boleh menjadi pasangan untuk satu item kiri.');
-                return;
-            }
-
-            $usedRightIds[] = $targetRightId;
-        }
-    }
-
-    private function validateFillBlank(Validator $validator): void
-    {
-        $template = (string) $this->input('question_data.template', '');
-        if ($template !== '' && ! str_contains($template, '___')) {
-            $validator->errors()->add('question_data.template', 'Kalimat rumpang wajib menyertakan tanda ___ untuk bagian yang kosong.');
-        }
-
-        $choices = $this->input('question_data.choices', []);
-        if (! is_array($choices)) {
-            return;
-        }
-
-        $choiceIds = array_map(fn ($ch) => (string) ($ch['id'] ?? ''), $choices);
-        if (count($choiceIds) !== count(array_unique($choiceIds))) {
-            $validator->errors()->add('question_data.choices', 'Setiap pilihan pengisi harus memiliki ID yang unik.');
-        }
-
-        $correct = (string) $this->input('answer_key.correct_choice', '');
-        if ($correct !== '' && ! in_array($correct, $choiceIds, true)) {
-            $validator->errors()->add('answer_key.correct_choice', 'Kunci jawaban harus merujuk ke salah satu ID pilihan yang tersedia.');
-        }
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Requests/Admin/SaveQuestionRequest.php`**
-- **Fungsi & Tujuan:** `FormRequest` terpadu yang memvalidasi seluruh payload soal baik untuk `LessonQuestion` maupun `QuizQuestion` sehingga soal cacat atau kunci jawaban yatim tidak pernah tersimpan ke database.
-- **Penjelasan Kode:**
-  - `rules()`: Memvalidasi field dasar (`question_type` memakai `Rule::enum(QuestionType::class)`, `question_text`, `question_data`, `answer_key`, `points` 1–100) serta struktur nested spesifik per tipe soal.
-  - `resolveQuizUnitId()`: Mendeteksi apakah request berasal dari rute kuis (`$this->route('quiz')` atau `$this->route('question')` bertipe `QuizQuestion`). Jika ya, mewajibkan `primary_lesson_id` berasal dari `unit_id` yang sama.
-  - `after()`: Menjalankan validasi semantik lintas-field per tipe soal: keunikan ID & validitas `correct_option` (`validateMultipleChoice`), keunikan ID balok kata & validitas tanpa duplikasi pada `correct_order` (`validateWordOrder`), pemetaan bijektif 1-ke-1 kiri-kanan pada `matching` (`validateMatching`), dan wajib adanya penanda `___` pada `fill_blank` (`validateFillBlank`).
-- **Breakdown Query & Skema/Transaksi:**
-  - `Rule::exists('lessons', 'id')->where(fn ($q) => $q->where('unit_id', $unitId))`: Mengeksekusi `SELECT COUNT(*)` ke tabel `lessons` untuk memastikan `primary_lesson_id` benar-benar milik bagian kuis bersangkutan. Tidak ada transaksi tulis pada `FormRequest` ini.
-
----
-
-### Task 7.5: Controller Admin & Integrasi Rute Nyata
+### Task 7.4: Integrasi Rute Nyata (`routes/web.php`) & Controller Admin
 
 #### Tujuan dan Konsep
 
@@ -3188,7 +2724,70 @@ Kini kita membuat tiga *thin controller* Admin (`DashboardController`, `UnitCont
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `app/Http/Controllers/Admin/DashboardController.php` `[BARU]`
+##### 1. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+
+Sekarang hapus impor `Inertia\Inertia` sementara dan rute mock `admin.*` dari Task 7.1, lalu pasang impor dan grup rute nyata `DashboardController`, `UnitController`, dan `LessonBuilderController`:
+
+```php
+<?php
+
+// + TAMBAHKAN impor controller Admin untuk Dashboard, Bagian/Pelajaran, dan LessonBuilder
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\LessonBuilderController;
+use App\Http\Controllers\Admin\UnitController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+// - HAPUS baris `use Inertia\Inertia;` sementara dari Task 7.3
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor Controller Admin Increment 3A)**
+- **Fungsi & Tujuan:** Mengimpor `DashboardController`, `LessonBuilderController`, dan `UnitController` ke `routes/web.php` menggantikan impor `Inertia` sementara dari tahap mock.
+- **Penjelasan Kode:** Menambahkan tiga statement `use` untuk controller di namespace `App\Http\Controllers\Admin` di bagian atas berkas rute.
+- **Breakdown Query & Skema/Transaksi:** Deklarasi namespace PHP saja; tidak ada eksekusi query.
+
+Selanjutnya, ganti seluruh blok mock `Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(...)` dengan 18 rute backend nyata berikut:
+
+```php
+    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
+    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
+    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
+});
+
+// ~ UBAH → INTEGRASI BACKEND: ganti rute mock admin.* dengan controller nyata Dashboard, Units, dan LessonBuilder
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/units', [UnitController::class, 'index'])->name('units.index');
+    Route::post('/units', [UnitController::class, 'store'])->name('units.store');
+    Route::put('/units/{unit}', [UnitController::class, 'update'])->name('units.update');
+    Route::delete('/units/{unit}', [UnitController::class, 'destroy'])->name('units.destroy');
+    Route::post('/units/{unit}/lessons', [UnitController::class, 'storeLesson'])->name('lessons.store');
+    Route::delete('/lessons/{lesson}', [UnitController::class, 'destroyLesson'])->name('lessons.destroy');
+
+    Route::get('/lessons/{lesson}', [LessonBuilderController::class, 'edit'])->name('lessons.edit');
+    Route::put('/lessons/{lesson}', [LessonBuilderController::class, 'update'])->name('lessons.update');
+    Route::post('/lessons/{lesson}/activities', [LessonBuilderController::class, 'storeActivity'])->name('lessons.activities.store');
+    Route::delete('/activities/{activity}', [LessonBuilderController::class, 'destroyActivity'])->name('activities.destroy');
+    Route::patch('/lessons/{lesson}/activities/reorder', [LessonBuilderController::class, 'reorderActivities'])->name('lessons.activities.reorder');
+    Route::put('/activities/{activity}/material', [LessonBuilderController::class, 'updateMaterial'])->name('activities.material.update');
+
+    Route::post('/activities/{activity}/questions', [LessonBuilderController::class, 'storeQuestion'])->name('activities.questions.store');
+    Route::put('/lesson-questions/{question}', [LessonBuilderController::class, 'updateQuestion'])->name('lesson-questions.update');
+    Route::delete('/lesson-questions/{question}', [LessonBuilderController::class, 'destroyQuestion'])->name('lesson-questions.destroy');
+
+    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
+    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+```
+
+**Penjelasan Kode — `routes/web.php` (Integrasi Backend Admin Increment 3A)**
+- **Fungsi & Tujuan:** Menggantikan rute mock sementara `/admin/*` dengan endpoint resmi Dashboard Admin, manajemen Bagian/Pelajaran, serta seluruh aksi CRUD + penerbitan langsung `LessonBuilder`.
+- **Penjelasan Kode:**
+  - Membungkus 18 rute di bawah middleware `['auth', 'role:admin']`, prefix `admin`, dan nama rute `admin.*` sehingga hanya pengguna berstatus aktif dengan peran `admin` yang dapat mengaksesnya.
+  - Menggunakan *route model binding* untuk `{unit}`, `{lesson}`, `{activity}`, dan `{question}` sehingga ID tidak valid otomatis menghasilkan HTTP `404`.
+- **Breakdown Query & Skema/Transaksi:** Definisi rute HTTP saja; pemanggilan middleware `EnsureUserHasRole` dan *route model binding* dieksekusi oleh kernel Laravel sebelum controller dipanggil.
+##### 2. `app/Http/Controllers/Admin/DashboardController.php` `[BARU]`
 
 Buat berkas `app/Http/Controllers/Admin/DashboardController.php` dengan isi lengkap berikut:
 
@@ -3270,7 +2869,7 @@ class DashboardController extends Controller
   - `Lesson::with('unit:id,title,order_number')->get()` dan `UnitQuiz::with('unit:id,title,order_number')->get()`: Mengambil daftar pelajaran dan kuis beserta proyeksi kolom terbatas relasi `unit` untuk menghindari N+1 query saat menyusun `$priorityActions` dan menghitung `published_lessons`.
   - Dua query agregasi `COUNT(*)` (`Profile::where('role', UserRole::Learner)->count()` dan `LearnerLessonProgress::where('status', 'completed')->count()`) berjalan read-only tanpa transaksi tulis.
 
-##### 2. `app/Http/Controllers/Admin/UnitController.php` `[BARU]`
+##### 3. `app/Http/Controllers/Admin/UnitController.php` `[BARU]`
 
 Buat berkas `app/Http/Controllers/Admin/UnitController.php` dengan isi lengkap berikut:
 
@@ -3463,7 +3062,7 @@ class UnitController extends Controller
   - `index()`: `Unit::with(['lessons' => ..., 'quiz' => fn ($q) => $q->select(...)->withCount('questions')])->orderBy('order_number')->get()` mencegah N+1 query sekaligus menghitung jumlah soal kuis melalui subquery `withCount`.
   - `store()`, `destroy()`, dan `destroyLesson()`: Memakai `DB::transaction()` agar pembuatan `Unit` + `UnitQuiz` serta penghapusan + pembersihan `Vocabulary` + *re-indexing* `order_number` selalu bersifat atomik.
 
-##### 3. `app/Http/Controllers/Admin/LessonBuilderController.php` `[BARU]`
+##### 4. `app/Http/Controllers/Admin/LessonBuilderController.php` `[BARU]`
 
 Buat berkas `app/Http/Controllers/Admin/LessonBuilderController.php` dengan isi lengkap berikut:
 
@@ -3832,69 +3431,472 @@ class LessonBuilderController extends Controller
   - `edit()`: Memanggil `$lesson->load([...])` termasuk `activities.questions.answerKey` (diperbolehkan khusus di sisi Admin karena Admin adalah penyusun kunci jawaban).
   - `storeActivity()`, `destroyActivity()`, `reorderActivities()`, `updateMaterial()`, `storeQuestion()`, `updateQuestion()`, `destroyQuestion()`: Seluruhnya berjalan di dalam `DB::transaction()`. Khusus `updateMaterial()`, kosakata dibuat/diambil lewat `Vocabulary::firstOrCreate(['first_lesson_id' => $lesson->id, ...])`, ID pivot UUID pada `material_vocabularies` dipertahankan bila sudah ada lewat `$existingPivotIds` atau dibuat baru dengan `Str::uuid()->toString()`, lalu disinkronkan via `$material->vocabularies()->sync($syncVocabs)` diikuti penggantian contoh kalimat.
 
-##### 4. `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+---
 
-Sekarang hapus impor `Inertia\Inertia` sementara dan rute mock `admin.*` dari Task 7.3, lalu pasang impor dan grup rute nyata `DashboardController`, `UnitController`, dan `LessonBuilderController`:
+### Task 7.5: `SaveQuestionRequest`, Policy Admin & `ContentValidationService`
+
+#### Tujuan dan Konsep
+
+Seluruh rute pengelolaan kurikulum dan kuis harus terlindungi oleh otorisasi sisi server (`Policy`) serta aturan bisnis yang terpusat di `app/Services/`:
+
+1. **`LessonPolicy` & `QuizPolicy`:** Memastikan hanya pengguna aktif (`is_active = true`) dengan peran `UserRole::Admin` yang dapat mengelola (`manage`) maupun menguji pratinjau (`preview`) pelajaran dan kuis bagian.
+2. **`ContentValidationService`:** Menegakkan alur penerbitan konten langsung (`draft ⇄ published`) tanpa antrean tinjauan terpisah: menaikkan versi otomatis + reset ke `draft` ketika konten `published` disunting (`bumpVersionIfPublished` dan `prepareForEdit`), memvalidasi kelengkapan konten langsung di server sebelum menerbitkan (`publish`: `Lesson` wajib memiliki minimal 1 aktivitas dan setiap aktivitas latihan minimal 1 soal; `UnitQuiz` wajib memiliki 15–20 soal dengan `primary_lesson_id` di bagian yang sama), mengembalikan konten terbit ke draf (`unpublish`), serta menyinkronkan status kosakata materi (`syncLessonVocabulariesStatus`).
+3. **`SaveQuestionRequest`:** Memvalidasi struktur JSON `question_data` dan `answer_key` untuk keempat tipe soal terstruktur, serta memvalidasi kepemilikan `primary_lesson_id` di bagian yang sama ketika menyimpan soal Kuis Bagian.
+
+#### Berkas yang Dibuat atau Diubah
+
+- `app/Policies/LessonPolicy.php` `[BARU]`
+- `app/Policies/QuizPolicy.php` `[BARU]`
+- `app/Services/ContentValidationService.php` `[BARU]`
+- `app/Http/Requests/Admin/SaveQuestionRequest.php` `[BARU]`
+
+#### Langkah dan Kode Lengkap
+
+##### 1. `app/Http/Requests/Admin/SaveQuestionRequest.php` `[BARU]`
+
+Buat berkas `app/Http/Requests/Admin/SaveQuestionRequest.php` dengan isi lengkap berikut:
 
 ```php
 <?php
 
-// + TAMBAHKAN impor controller Admin untuk Dashboard, Bagian/Pelajaran, dan LessonBuilder
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\LessonBuilderController;
-use App\Http\Controllers\Admin\UnitController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-// - HAPUS baris `use Inertia\Inertia;` sementara dari Task 7.3
+namespace App\Http\Requests\Admin;
+
+use App\Enums\QuestionType;
+use App\Models\QuizQuestion;
+use App\Models\UnitQuiz;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+class SaveQuestionRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        $rules = [
+            'question_type' => ['required', Rule::enum(QuestionType::class)],
+            'question_text' => ['required', 'string'],
+            'question_data' => ['required', 'array'],
+            'answer_key' => ['required', 'array'],
+            'explanation' => ['nullable', 'string'],
+            'points' => ['required', 'numeric', 'min:1', 'max:100'],
+        ];
+
+        $unitId = $this->resolveQuizUnitId();
+        if ($unitId !== null) {
+            $rules['primary_lesson_id'] = [
+                'required',
+                'uuid',
+                Rule::exists('lessons', 'id')->where(fn ($q) => $q->where('unit_id', $unitId)),
+            ];
+        }
+
+        $type = QuestionType::tryFrom((string) $this->input('question_type'));
+
+        if ($type === QuestionType::MultipleChoice) {
+            $rules['question_data.options'] = ['required', 'array', 'min:2', 'max:6'];
+            $rules['question_data.options.*.id'] = ['required', 'string', 'max:10'];
+            $rules['question_data.options.*.label'] = ['required', 'string', 'max:255'];
+            $rules['answer_key.correct_option'] = ['required', 'string'];
+        } elseif ($type === QuestionType::WordOrder) {
+            $rules['question_data.words'] = ['required', 'array', 'min:2', 'max:12'];
+            $rules['question_data.words.*.id'] = ['required', 'string', 'max:10'];
+            $rules['question_data.words.*.text'] = ['required', 'string', 'max:120'];
+            $rules['answer_key.correct_order'] = ['required', 'array', 'min:2'];
+            $rules['answer_key.correct_order.*'] = ['required', 'string', 'max:10'];
+        } elseif ($type === QuestionType::Matching) {
+            $rules['question_data.left_items'] = ['required', 'array', 'min:2', 'max:8'];
+            $rules['question_data.left_items.*.id'] = ['required', 'string', 'max:10'];
+            $rules['question_data.left_items.*.text'] = ['required', 'string', 'max:255'];
+            $rules['question_data.right_items'] = ['required', 'array', 'min:2', 'max:8'];
+            $rules['question_data.right_items.*.id'] = ['required', 'string', 'max:10'];
+            $rules['question_data.right_items.*.text'] = ['required', 'string', 'max:255'];
+            $rules['answer_key.pairs'] = ['required', 'array', 'min:2'];
+            $rules['answer_key.pairs.*'] = ['required', 'string'];
+        } elseif ($type === QuestionType::FillBlank) {
+            $rules['question_data.template'] = ['required', 'string'];
+            $rules['question_data.choices'] = ['required', 'array', 'min:2', 'max:6'];
+            $rules['question_data.choices.*.id'] = ['required', 'string', 'max:10'];
+            $rules['question_data.choices.*.label'] = ['required', 'string', 'max:255'];
+            $rules['answer_key.correct_choice'] = ['required', 'string'];
+        }
+
+        return $rules;
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $type = QuestionType::tryFrom((string) $this->input('question_type'));
+                if ($type === null) {
+                    return;
+                }
+
+                if ($type === QuestionType::MultipleChoice) {
+                    $this->validateMultipleChoice($validator);
+                } elseif ($type === QuestionType::WordOrder) {
+                    $this->validateWordOrder($validator);
+                } elseif ($type === QuestionType::Matching) {
+                    $this->validateMatching($validator);
+                } elseif ($type === QuestionType::FillBlank) {
+                    $this->validateFillBlank($validator);
+                }
+            },
+        ];
+    }
+
+    private function resolveQuizUnitId(): ?string
+    {
+        $quiz = $this->route('quiz');
+        if ($quiz instanceof UnitQuiz) {
+            return $quiz->unit_id;
+        }
+
+        $question = $this->route('question');
+        if ($question instanceof QuizQuestion) {
+            return $question->quiz?->unit_id;
+        }
+
+        return null;
+    }
+
+    private function validateMultipleChoice(Validator $validator): void
+    {
+        $options = $this->input('question_data.options', []);
+        if (! is_array($options)) {
+            return;
+        }
+
+        $optionIds = array_map(fn ($opt) => (string) ($opt['id'] ?? ''), $options);
+        if (count($optionIds) !== count(array_unique($optionIds))) {
+            $validator->errors()->add('question_data.options', 'Setiap opsi jawaban harus memiliki ID yang unik.');
+        }
+
+        $correct = (string) $this->input('answer_key.correct_option', '');
+        if ($correct !== '' && ! in_array($correct, $optionIds, true)) {
+            $validator->errors()->add('answer_key.correct_option', 'Kunci jawaban harus merujuk ke salah satu ID opsi yang tersedia.');
+        }
+    }
+
+    private function validateWordOrder(Validator $validator): void
+    {
+        $words = $this->input('question_data.words', []);
+        $correctOrder = $this->input('answer_key.correct_order', []);
+
+        if (! is_array($words) || ! is_array($correctOrder)) {
+            return;
+        }
+
+        $wordIds = array_map(fn ($word) => (string) ($word['id'] ?? ''), $words);
+        if (count($wordIds) !== count(array_unique($wordIds))) {
+            $validator->errors()->add('question_data.words', 'Setiap balok kata harus memiliki ID yang unik.');
+        }
+
+        $normalizedOrder = array_map('strval', $correctOrder);
+        if (count($normalizedOrder) !== count(array_unique($normalizedOrder))) {
+            $validator->errors()->add('answer_key.correct_order', 'Setiap balok kata pada kunci urutan hanya boleh digunakan satu kali.');
+
+            return;
+        }
+
+        foreach ($normalizedOrder as $wordId) {
+            if (! in_array($wordId, $wordIds, true)) {
+                $validator->errors()->add('answer_key.correct_order', 'Kunci urutan harus merujuk ke ID balok kata yang tersedia.');
+
+                return;
+            }
+        }
+    }
+
+    private function validateMatching(Validator $validator): void
+    {
+        $leftItems = $this->input('question_data.left_items', []);
+        $rightItems = $this->input('question_data.right_items', []);
+        $pairs = $this->input('answer_key.pairs', []);
+
+        if (! is_array($leftItems) || ! is_array($rightItems) || ! is_array($pairs)) {
+            return;
+        }
+
+        if (count($leftItems) !== count($rightItems)) {
+            $validator->errors()->add('question_data.right_items', 'Jumlah item kiri dan kanan harus sama.');
+            return;
+        }
+
+        $leftIds = array_map(fn ($item) => (string) ($item['id'] ?? ''), $leftItems);
+        $rightIds = array_map(fn ($item) => (string) ($item['id'] ?? ''), $rightItems);
+
+        if (count($leftIds) !== count(array_unique($leftIds))) {
+            $validator->errors()->add('question_data.left_items', 'Setiap item kiri harus memiliki ID yang unik.');
+        }
+
+        if (count($rightIds) !== count(array_unique($rightIds))) {
+            $validator->errors()->add('question_data.right_items', 'Setiap item kanan harus memiliki ID yang unik.');
+        }
+
+        if (count($pairs) !== count($leftIds)) {
+            $validator->errors()->add('answer_key.pairs', 'Setiap item kiri harus dipasangkan tepat satu ke item kanan.');
+            return;
+        }
+
+        $usedRightIds = [];
+        foreach ($leftIds as $leftId) {
+            if (! array_key_exists($leftId, $pairs)) {
+                $validator->errors()->add('answer_key.pairs', "Pasangan kunci untuk {$leftId} belum ditentukan.");
+                return;
+            }
+
+            $targetRightId = (string) $pairs[$leftId];
+            if (! in_array($targetRightId, $rightIds, true)) {
+                $validator->errors()->add('answer_key.pairs', "Target pasangan {$targetRightId} untuk {$leftId} tidak valid.");
+                return;
+            }
+
+            if (in_array($targetRightId, $usedRightIds, true)) {
+                $validator->errors()->add('answer_key.pairs', 'Setiap item kanan hanya boleh menjadi pasangan untuk satu item kiri.');
+                return;
+            }
+
+            $usedRightIds[] = $targetRightId;
+        }
+    }
+
+    private function validateFillBlank(Validator $validator): void
+    {
+        $template = (string) $this->input('question_data.template', '');
+        if ($template !== '' && ! str_contains($template, '___')) {
+            $validator->errors()->add('question_data.template', 'Kalimat rumpang wajib menyertakan tanda ___ untuk bagian yang kosong.');
+        }
+
+        $choices = $this->input('question_data.choices', []);
+        if (! is_array($choices)) {
+            return;
+        }
+
+        $choiceIds = array_map(fn ($ch) => (string) ($ch['id'] ?? ''), $choices);
+        if (count($choiceIds) !== count(array_unique($choiceIds))) {
+            $validator->errors()->add('question_data.choices', 'Setiap pilihan pengisi harus memiliki ID yang unik.');
+        }
+
+        $correct = (string) $this->input('answer_key.correct_choice', '');
+        if ($correct !== '' && ! in_array($correct, $choiceIds, true)) {
+            $validator->errors()->add('answer_key.correct_choice', 'Kunci jawaban harus merujuk ke salah satu ID pilihan yang tersedia.');
+        }
+    }
+}
 ```
 
-**Penjelasan Kode — `routes/web.php` (Impor Controller Admin Increment 3A)**
-- **Fungsi & Tujuan:** Mengimpor `DashboardController`, `LessonBuilderController`, dan `UnitController` ke `routes/web.php` menggantikan impor `Inertia` sementara dari tahap mock.
-- **Penjelasan Kode:** Menambahkan tiga statement `use` untuk controller di namespace `App\Http\Controllers\Admin` di bagian atas berkas rute.
-- **Breakdown Query & Skema/Transaksi:** Deklarasi namespace PHP saja; tidak ada eksekusi query.
+**Penjelasan Kode — `app/Http/Requests/Admin/SaveQuestionRequest.php`**
+- **Fungsi & Tujuan:** `FormRequest` terpadu yang memvalidasi seluruh payload soal baik untuk `LessonQuestion` maupun `QuizQuestion` sehingga soal cacat atau kunci jawaban yatim tidak pernah tersimpan ke database.
+- **Penjelasan Kode:**
+  - `rules()`: Memvalidasi field dasar (`question_type` memakai `Rule::enum(QuestionType::class)`, `question_text`, `question_data`, `answer_key`, `points` 1–100) serta struktur nested spesifik per tipe soal.
+  - `resolveQuizUnitId()`: Mendeteksi apakah request berasal dari rute kuis (`$this->route('quiz')` atau `$this->route('question')` bertipe `QuizQuestion`). Jika ya, mewajibkan `primary_lesson_id` berasal dari `unit_id` yang sama.
+  - `after()`: Menjalankan validasi semantik lintas-field per tipe soal: keunikan ID & validitas `correct_option` (`validateMultipleChoice`), keunikan ID balok kata & validitas tanpa duplikasi pada `correct_order` (`validateWordOrder`), pemetaan bijektif 1-ke-1 kiri-kanan pada `matching` (`validateMatching`), dan wajib adanya penanda `___` pada `fill_blank` (`validateFillBlank`).
+- **Breakdown Query & Skema/Transaksi:**
+  - `Rule::exists('lessons', 'id')->where(fn ($q) => $q->where('unit_id', $unitId))`: Mengeksekusi `SELECT COUNT(*)` ke tabel `lessons` untuk memastikan `primary_lesson_id` benar-benar milik bagian kuis bersangkutan. Tidak ada transaksi tulis pada `FormRequest` ini.
+##### 2. `app/Policies/LessonPolicy.php` `[BARU]`
 
-Selanjutnya, ganti seluruh blok mock `Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(...)` dengan 18 rute backend nyata berikut:
+Buat berkas `app/Policies/LessonPolicy.php` dengan isi lengkap berikut:
 
 ```php
-    Route::get('/kamus', [DictionaryController::class, 'index'])->name('dictionary');
-    Route::redirect('/papan-skor', '/learner/profil')->name('leaderboard');
-    Route::get('/profil', [ProfileController::class, 'index'])->name('profile');
-});
+<?php
 
-// ~ UBAH → INTEGRASI BACKEND: ganti rute mock admin.* dengan controller nyata Dashboard, Units, dan LessonBuilder
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/units', [UnitController::class, 'index'])->name('units.index');
-    Route::post('/units', [UnitController::class, 'store'])->name('units.store');
-    Route::put('/units/{unit}', [UnitController::class, 'update'])->name('units.update');
-    Route::delete('/units/{unit}', [UnitController::class, 'destroy'])->name('units.destroy');
-    Route::post('/units/{unit}/lessons', [UnitController::class, 'storeLesson'])->name('lessons.store');
-    Route::delete('/lessons/{lesson}', [UnitController::class, 'destroyLesson'])->name('lessons.destroy');
+namespace App\Policies;
 
-    Route::get('/lessons/{lesson}', [LessonBuilderController::class, 'edit'])->name('lessons.edit');
-    Route::put('/lessons/{lesson}', [LessonBuilderController::class, 'update'])->name('lessons.update');
-    Route::post('/lessons/{lesson}/activities', [LessonBuilderController::class, 'storeActivity'])->name('lessons.activities.store');
-    Route::delete('/activities/{activity}', [LessonBuilderController::class, 'destroyActivity'])->name('activities.destroy');
-    Route::patch('/lessons/{lesson}/activities/reorder', [LessonBuilderController::class, 'reorderActivities'])->name('lessons.activities.reorder');
-    Route::put('/activities/{activity}/material', [LessonBuilderController::class, 'updateMaterial'])->name('activities.material.update');
+use App\Enums\UserRole;
+use App\Models\User;
 
-    Route::post('/activities/{activity}/questions', [LessonBuilderController::class, 'storeQuestion'])->name('activities.questions.store');
-    Route::put('/lesson-questions/{question}', [LessonBuilderController::class, 'updateQuestion'])->name('lesson-questions.update');
-    Route::delete('/lesson-questions/{question}', [LessonBuilderController::class, 'destroyQuestion'])->name('lesson-questions.destroy');
+class LessonPolicy
+{
+    public function manage(User $user): bool
+    {
+        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
+    }
 
-    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
-    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
-});
-
-Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+    public function preview(User $user): bool
+    {
+        return $user->profile?->is_active
+            && $user->profile->role === UserRole::Admin;
+    }
+}
 ```
 
-**Penjelasan Kode — `routes/web.php` (Integrasi Backend Admin Increment 3A)**
-- **Fungsi & Tujuan:** Menggantikan rute mock sementara `/admin/*` dengan endpoint resmi Dashboard Admin, manajemen Bagian/Pelajaran, serta seluruh aksi CRUD + penerbitan langsung `LessonBuilder`.
+**Penjelasan Kode — `app/Policies/LessonPolicy.php`**
+- **Fungsi & Tujuan:** Kebijakan otorisasi Laravel (*Policy*) untuk mengatur hak pengelolaan pelajaran di Panel Admin dan hak akses pratinjau pelajaran tanpa menyimpan progres.
 - **Penjelasan Kode:**
-  - Membungkus 18 rute di bawah middleware `['auth', 'role:admin']`, prefix `admin`, dan nama rute `admin.*` sehingga hanya pengguna berstatus aktif dengan peran `admin` yang dapat mengaksesnya.
-  - Menggunakan *route model binding* untuk `{unit}`, `{lesson}`, `{activity}`, dan `{question}` sehingga ID tidak valid otomatis menghasilkan HTTP `404`.
-- **Breakdown Query & Skema/Transaksi:** Definisi rute HTTP saja; pemanggilan middleware `EnsureUserHasRole` dan *route model binding* dieksekusi oleh kernel Laravel sebelum controller dipanggil.
+  - `manage(User $user)`: Memastikan pengguna memiliki profil aktif (`$user->profile?->is_active`) dan berperan `UserRole::Admin` sebelum diizinkan mengelola pelajaran.
+  - `preview(User $user)`: Mengizinkan pengguna aktif dengan peran `UserRole::Admin` untuk membuka Mode Pratinjau pelajaran (`/preview`).
+- **Breakdown Query & Skema/Transaksi:** Mengakses relasi `$user->profile` untuk membaca atribut `is_active` dan `role` pada pemeriksaan otorisasi di server (tanpa transaksi tulis).
+
+##### 3. `app/Policies/QuizPolicy.php` `[BARU]`
+
+Buat berkas `app/Policies/QuizPolicy.php` dengan isi lengkap berikut:
+
+```php
+<?php
+
+namespace App\Policies;
+
+use App\Enums\UserRole;
+use App\Models\User;
+
+class QuizPolicy
+{
+    public function manage(User $user): bool
+    {
+        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
+    }
+
+    public function preview(User $user): bool
+    {
+        return $user->profile?->is_active
+            && $user->profile->role === UserRole::Admin;
+    }
+}
+```
+
+**Penjelasan Kode — `app/Policies/QuizPolicy.php`**
+- **Fungsi & Tujuan:** Kebijakan otorisasi Laravel untuk mengatur hak pengelolaan Kuis Bagian serta hak simulasi pratinjau kuis oleh Admin.
+- **Penjelasan Kode:**
+  - `manage(User $user)` dan `preview(User $user)`: Keduanya mengembalikan `true` hanya jika `$user->profile?->is_active` bernilai benar dan peran profil adalah `UserRole::Admin`.
+- **Breakdown Query & Skema/Transaksi:** Membaca relasi `$user->profile` untuk mengevaluasi `is_active` dan `role` pada sisi server (tanpa operasi tulis).
+
+##### 4. `app/Services/ContentValidationService.php` `[BARU]`
+
+Buat berkas `app/Services/ContentValidationService.php` dengan isi lengkap berikut:
+
+```php
+<?php
+
+namespace App\Services;
+
+use App\Enums\ActivityType;
+use App\Enums\ContentStatus;
+use App\Models\Lesson;
+use App\Models\UnitQuiz;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ContentValidationService
+{
+    public function bumpVersionIfPublished(Lesson|UnitQuiz $model): void
+    {
+        if ($model->status !== ContentStatus::Published) {
+            return;
+        }
+
+        DB::transaction(function () use ($model) {
+            $model->update([
+                'content_version' => $model->content_version + 1,
+                'status' => ContentStatus::Draft,
+            ]);
+        });
+    }
+
+    public function prepareForEdit(Lesson|UnitQuiz $model): void
+    {
+        $this->bumpVersionIfPublished($model);
+    }
+
+    public function publish(Lesson|UnitQuiz $model): void
+    {
+        if ($model instanceof Lesson) {
+            $activities = $model->activities()->withCount('questions')->get();
+
+            if ($activities->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'activities' => 'Pelajaran wajib memiliki minimal 1 aktivitas sebelum diterbitkan.',
+                ]);
+            }
+
+            $emptyExercise = $activities->first(
+                fn ($activity) => $activity->activity_type === ActivityType::Exercise && $activity->questions_count < 1
+            );
+
+            if ($emptyExercise) {
+                throw ValidationException::withMessages([
+                    'questions' => "Aktivitas latihan \"{$emptyExercise->title}\" wajib memiliki minimal 1 soal sebelum diterbitkan.",
+                ]);
+            }
+        }
+
+        if ($model instanceof UnitQuiz) {
+            $questions = $model->questions()->with('primaryLesson:id,unit_id')->get();
+            $count = $questions->count();
+
+            if ($count < 15 || $count > 20) {
+                throw ValidationException::withMessages([
+                    'questions' => "Kuis Bagian wajib memiliki 15 sampai 20 soal sebelum diterbitkan (saat ini: {$count} soal).",
+                ]);
+            }
+
+            $invalidLesson = $questions->first(
+                fn ($q) => ! $q->primaryLesson || $q->primaryLesson->unit_id !== $model->unit_id
+            );
+
+            if ($invalidLesson) {
+                throw ValidationException::withMessages([
+                    'primary_lesson_id' => 'Setiap soal kuis wajib dipetakan ke satu pelajaran di bagian yang sama.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($model) {
+            $model->update(['status' => ContentStatus::Published]);
+
+            if ($model instanceof Lesson) {
+                $this->syncLessonVocabulariesStatus($model, ContentStatus::Published);
+            }
+        });
+    }
+
+    public function unpublish(Lesson|UnitQuiz $model): void
+    {
+        DB::transaction(function () use ($model) {
+            $model->update(['status' => ContentStatus::Draft]);
+
+            if ($model instanceof Lesson) {
+                $this->syncLessonVocabulariesStatus($model, ContentStatus::Draft);
+            }
+        });
+    }
+
+    private function syncLessonVocabulariesStatus(Lesson $lesson, ContentStatus $targetStatus): void
+    {
+        $lesson->loadMissing('activities.material.vocabularies');
+
+        foreach ($lesson->activities as $activity) {
+            if (! $activity->material) {
+                continue;
+            }
+
+            foreach ($activity->material->vocabularies as $vocab) {
+                $vocab->update(['validation_status' => $targetStatus]);
+            }
+        }
+    }
+}
+```
+
+**Penjelasan Kode — `app/Services/ContentValidationService.php`**
+- **Fungsi & Tujuan:** Pusat logika domain untuk siklus hidup penerbitan langsung (`draft ⇄ published`) dan validasi kelengkapan konten (`Lesson` dan `UnitQuiz`) di sisi server.
+- **Penjelasan Kode:**
+  - `bumpVersionIfPublished(Lesson|UnitQuiz $model)`: Mengembalikan lebih awal bila status bukan `Published`; jika `Published`, menaikkan `content_version` sebesar `1` dan mengembalikan `status` ke `ContentStatus::Draft` agar revisi konten terbit perlu diterbitkan ulang dan tercatat sebagai versi baru di `learner_lesson_progress`.
+  - `prepareForEdit(Lesson|UnitQuiz $model)`: Helper yang dipanggil sebelum aksi mutasi Admin di `LessonBuilderController` (dan `Admin\QuizController` di Modul 08) untuk menjalankan `bumpVersionIfPublished()`.
+  - `publish(Lesson|UnitQuiz $model)`: Memvalidasi kelengkapan konten secara langsung sebelum menerbitkan:
+    - Untuk `Lesson`: wajib memiliki minimal 1 aktivitas (`'activities'`) dan setiap aktivitas bertipe `ActivityType::Exercise` wajib memiliki `questions_count >= 1` (`'questions'`).
+    - Untuk `UnitQuiz`: wajib memiliki 15–20 soal (`'questions'`) dan setiap soal wajib memetakan `primary_lesson_id` di `unit_id` yang sama (`'primary_lesson_id'`).
+  - `unpublish(Lesson|UnitQuiz $model)`: Mengembalikan status `Lesson` atau `UnitQuiz` ke `ContentStatus::Draft` tanpa menaikkan `content_version`, serta mengembalikan status kosakata materinya ke `Draft`.
+  - `syncLessonVocabulariesStatus(Lesson $lesson, ContentStatus $targetStatus)`: Menyelaraskan `validation_status` seluruh kosakata pada aktivitas materi milik `Lesson` ke `Published` saat terbit atau `Draft` saat dikembalikan ke draf.
+- **Breakdown Query & Skema/Transaksi:**
+  - `publish()` pada `Lesson` memakai `$model->activities()->withCount('questions')->get()` untuk memeriksa jumlah soal per aktivitas latihan dalam satu query efisien; pada `UnitQuiz` memakai `$model->questions()->with('primaryLesson:id,unit_id')->get()`.
+  - `bumpVersionIfPublished()`, `publish()`, dan `unpublish()` membungkus perubahan status model serta sinkronisasi `vocabularies` di dalam `DB::transaction()` agar selalu atomik.
+  - `syncLessonVocabulariesStatus()` memakai `$lesson->loadMissing('activities.material.vocabularies')` guna menghindari query berulang apabila relasi sudah dimuat.
 
 ---
 

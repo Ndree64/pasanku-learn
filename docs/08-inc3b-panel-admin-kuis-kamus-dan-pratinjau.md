@@ -2,7 +2,7 @@
 
 # Modul 08 (Increment 3B): Panel Admin — Kuis Bagian, Kamus, dan Mode Pratinjau Stateless
 
-Pada modul **Increment 3B** ini, kita menuntaskan seluruh fitur manajemen konten dan simulasi di **Panel Admin** dalam arsitektur **2 peran** (`admin` dan `learner`) dengan siklus publikasi langsung `draft ⇄ published` tanpa antrean Validator. Selaras dengan pendekatan **Frontend-First (Opsi 2)**, modul ini dibagi menjadi tiga tahap berurutan:
+Pada modul **Increment 3B** ini, kita menuntaskan seluruh fitur manajemen konten dan simulasi di **Panel Admin** dalam arsitektur **2 peran** (`admin` dan `learner`) dengan siklus publikasi langsung `draft ⇄ published` tanpa antrean Validator. Selaras dengan pendekatan **Top-Down per Fitur (Frontend-First, Opsi 3)**, modul ini dibagi menjadi tiga tahap berurutan:
 
 1. **Bagian A — Frontend First (UI Panel Admin Kuis, Kamus, & Mode Pratinjau + Mock Routes):** Membangun halaman `Admin/Quizzes.jsx`, `Admin/Dictionary.jsx`, perluasan navigasi & banner sticky di `AppLayout.jsx`, serta 3 halaman simulasi Mode Pratinjau (`PreviewPath.jsx`, `PreviewLesson.jsx`, `PreviewQuiz.jsx`) lengkap dengan rute `[SEMENTARA / MOCK]` di `routes/web.php` untuk **Checkpoint Visual Browser** terlebih dahulu.
 2. **Bagian B — Backend Nyata & Integrasi:** Mengimplementasikan `Admin\QuizController`, `DictionaryService`, `SaveVocabularyRequest`, `Admin\DictionaryController`, memverifikasi `LessonPolicy` dan `QuizPolicy` (`preview` khusus `UserRole::Admin` aktif), memperbarui `HandleInertiaRequests` (`flash.preview_result`), membangun `PreviewController` (*stateless* tanpa mutasi database), lalu mengganti seluruh rute mock di `routes/web.php` menjadi rute produksi (`[UBAH → INTEGRASI BACKEND]`).
@@ -23,9 +23,215 @@ git checkout -b inc-3b-admin-kuis-kamus-pratinjau
 
 ## Bagian A — Frontend First (UI Panel Admin Kuis, Kamus, & Mode Pratinjau + Mock Routes)
 
+> **Catatan Alur Top-Down (Bagian A):** Fitur pada bagian ini disusun dari atas ke bawah: **Rute & Data Dummy (`[SEMENTARA / MOCK]`) → Halaman Utama (`Pages/`) → Layout & Komponen Pendukung**. Karena halaman utama mengimpor komponen yang ditulis di langkah akhir Bagian A, **selesaikan seluruh berkas Bagian A terlebih dahulu**, lalu jalankan **Checkpoint Visual Browser**.
+
 Pada Bagian A, seluruh antarmuka React dibangun utuh terlebih dahulu dengan data *mock* dari `routes/web.php` sehingga kita dapat memeriksa tata letak, responsivitas, komponen soal, form kamus, serta banner Mode Pratinjau di browser sebelum menulis logika controller dan service.
 
-### Task 8.1: Antarmuka Pengelola Kuis Bagian (`Admin/Quizzes.jsx`)
+### Task 8.1: Rute Mock Sementara (`routes/web.php` `[SEMENTARA / MOCK]`)
+
+#### Tujuan dan Konsep
+
+Sebelum membangun controller dan service di Bagian B, kita menambahkan rute `[SEMENTARA / MOCK]` pada `routes/web.php` untuk `/admin/quizzes`, `/admin/kamus`, `/preview`, `/preview/lessons/{lesson}`, dan `/preview/quizzes/{unit}` berisi *mock props* yang sesuai dengan kontrak halaman React di atas. Tujuannya agar seluruh tampilan, kontras warna, tata letak mobile/desktop, modal impor soal, dan banner Mode Pratinjau bisa langsung diverifikasi secara visual di browser.
+
+#### Berkas yang Dibuat atau Diubah
+
+- `routes/web.php` `[SEMENTARA / MOCK]`
+
+#### Langkah dan Kode Lengkap
+
+Perbarui `routes/web.php` sementara dengan dua potongan berikut:
+
+**a. Impor `Inertia` di bagian atas `routes/web.php`:**
+
+```php
+use App\Http\Controllers\WelcomeController;
+use Illuminate\Support\Facades\Route;
+// + TAMBAHKAN sementara untuk mock Inertia::render pada Bagian A
+use Inertia\Inertia;
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
+- **Fungsi & Tujuan:** Memungkinkan closure rute mock di Bagian A memanggil `Inertia::render(...)` langsung tanpa memerlukan controller backend terlebih dahulu.
+- **Penjelasan Kode:** Menambahkan `use Inertia\Inertia;` di bagian impor; baris ini akan dihapus kembali pada Task 8.5 saat rute mock digantikan oleh controller nyata.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query database; hanya deklarasi namespace PHP.
+
+**b. Tambah rute mock `/admin/quizzes`, `/admin/kamus`, dan grup `/preview/*` pada `routes/web.php`:**
+
+```php
+    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
+    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
+
+    // [SEMENTARA / MOCK] Rute visual sementara Bagian A — akan diganti pada Bagian B
+    Route::get('/quizzes', function () {
+        $units = [
+            ['id' => 'mock-unit-1', 'title' => 'Sapaan dan Perkenalan Dasar', 'order_number' => 1],
+            ['id' => 'mock-unit-2', 'title' => 'Perkenalan Diri dan Identitas', 'order_number' => 2],
+        ];
+        $unitLessons = [
+            ['id' => 'mock-lesson-1', 'title' => 'Salam Hormat Pasan', 'order_number' => 1],
+            ['id' => 'mock-lesson-2', 'title' => 'Menanyakan Kabar', 'order_number' => 2],
+        ];
+
+        return Inertia::render('Admin/Quizzes', [
+            'units' => $units,
+            'selected_unit_id' => 'mock-unit-1',
+            'unit_lessons' => $unitLessons,
+            'lesson_question_bank' => [
+                [
+                    'lesson_id' => 'mock-lesson-1',
+                    'order_number' => 1,
+                    'title' => 'Salam Hormat Pasan',
+                    'status' => 'published',
+                    'questions' => [
+                        [
+                            'id' => 'mock-lq-1',
+                            'question_type' => 'multiple_choice',
+                            'question_text' => 'Apa arti kata Tabea?',
+                            'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Sampai jumpa']]],
+                            'answer_key' => ['correct_option' => 'A'],
+                            'explanation' => 'Tabea adalah salam hormat Bahasa Pasan.',
+                            'points' => 10,
+                        ],
+                    ],
+                ],
+            ],
+            'selected_quiz' => [
+                'id' => 'mock-quiz-1',
+                'unit_id' => 'mock-unit-1',
+                'title' => 'Kuis Bagian 1: Sapaan Dasar',
+                'description' => 'Evaluasi penguasaan sapaan dan perkenalan.',
+                'passing_score' => 75,
+                'content_version' => 1,
+                'status' => 'draft',
+                'questions' => [
+                    [
+                        'id' => 'mock-qq-1',
+                        'primary_lesson_id' => 'mock-lesson-1',
+                        'primary_lesson_title' => 'Salam Hormat Pasan',
+                        'question_type' => 'multiple_choice',
+                        'question_text' => 'Apa arti kata Tabea?',
+                        'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Pulang']]],
+                        'answer_key' => ['correct_option' => 'A'],
+                        'explanation' => null,
+                        'points' => 10,
+                        'order_number' => 1,
+                    ],
+                ],
+            ],
+        ]);
+    })->name('quizzes.index');
+
+    Route::get('/kamus', function () {
+        return Inertia::render('Admin/Dictionary', [
+            'vocabularies' => [
+                ['id' => 'mock-voc-1', 'pasan_word' => 'Aya', 'indonesian_meaning' => 'Ayam', 'source_note' => 'Tuturan umum', 'validation_status' => 'published'],
+                ['id' => 'mock-voc-2', 'pasan_word' => 'Tabea', 'indonesian_meaning' => 'Salam hormat', 'source_note' => 'Sapaan formal', 'validation_status' => 'draft'],
+            ],
+            'filters' => ['q' => (string) request('q', '')],
+        ]);
+    })->name('dictionary.index');
+});
+
+// [SEMENTARA / MOCK] Grup rute Mode Pratinjau sementara Bagian A — akan diganti pada Bagian B
+Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+    Route::get('/', function () {
+        $filter = request('filter', 'all') === 'published' ? 'published' : 'all';
+        $lessons = [
+            ['id' => 'mock-lesson-1', 'title' => 'Salam Hormat Pasan', 'order_number' => 1, 'status' => 'published', 'content_version' => 1],
+            ['id' => 'mock-lesson-2', 'title' => 'Menanyakan Kabar', 'order_number' => 2, 'status' => 'draft', 'content_version' => 1],
+        ];
+        if ($filter === 'published') {
+            $lessons = array_values(array_filter($lessons, fn ($l) => $l['status'] === 'published'));
+        }
+
+        return Inertia::render('Preview/PreviewPath', [
+            'filter' => $filter,
+            'units' => [
+                [
+                    'id' => 'mock-unit-1',
+                    'title' => 'Sapaan dan Perkenalan Dasar',
+                    'description' => 'Mengenal salam pembuka dan ungkapan sopan santun.',
+                    'order_number' => 1,
+                    'lessons' => $lessons,
+                    'quiz' => ['id' => 'mock-quiz-1', 'title' => 'Kuis Bagian 1', 'status' => 'draft'],
+                ],
+            ],
+        ]);
+    })->name('path');
+
+    Route::get('/lessons/{lesson}', fn () => Inertia::render('Preview/PreviewLesson', [
+        'lesson' => [
+            'id' => 'mock-lesson-1',
+            'title' => 'Salam Hormat Pasan',
+            'description' => 'Memahami ungkapan sapaan harian.',
+            'objective' => 'Mengucapkan salam hormat dengan tepat.',
+            'status' => 'published',
+            'unit_title' => 'Sapaan dan Perkenalan Dasar',
+        ],
+        'activities' => [
+            [
+                'id' => 'mock-act-1',
+                'activity_type' => 'material',
+                'title' => 'Materi: Tabea',
+                'instruction' => 'Pelajari arti dan contoh penggunaannya.',
+                'order_number' => 1,
+                'material' => [
+                    'content' => 'Kata Tabea dipakai sebagai salam hormat saat menyapa.',
+                    'explanation' => 'Cocok untuk situasi formal maupun santai.',
+                    'vocabularies' => [['id' => 'v1', 'pasan_word' => 'Tabea', 'indonesian_meaning' => 'Salam hormat']],
+                    'examples' => [['id' => 'e1', 'pasan_text' => 'Tabea tuama', 'indonesian_translation' => 'Salam hormat bapak']],
+                ],
+                'questions' => [],
+            ],
+            [
+                'id' => 'mock-act-2',
+                'activity_type' => 'exercise',
+                'title' => 'Latihan 1',
+                'instruction' => 'Pilih jawaban yang paling tepat.',
+                'order_number' => 2,
+                'material' => null,
+                'questions' => [
+                    [
+                        'id' => 'mock-q-1',
+                        'question_type' => 'multiple_choice',
+                        'question_text' => 'Apa arti kata Tabea?',
+                        'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Terima kasih']]],
+                        'points' => 10,
+                        'order_number' => 1,
+                    ],
+                ],
+            ],
+        ],
+    ]))->name('lessons.show');
+
+    Route::get('/quizzes/{unit}', fn () => Inertia::render('Preview/PreviewQuiz', [
+        'unit' => ['id' => 'mock-unit-1', 'title' => 'Sapaan dan Perkenalan Dasar', 'order_number' => 1],
+        'quiz' => ['id' => 'mock-quiz-1', 'title' => 'Kuis Bagian 1', 'description' => 'Simulasi evaluasi akhir bagian.', 'status' => 'draft', 'passing_score' => 75],
+        'questions' => [
+            [
+                'id' => 'mock-pq-1',
+                'question_type' => 'multiple_choice',
+                'question_text' => 'Apa arti kata Tabea?',
+                'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Tidur']]],
+                'points' => 10,
+                'order_number' => 1,
+                'primary_lesson_title' => 'Salam Hormat Pasan',
+            ],
+        ],
+    ]))->name('quizzes.show');
+});
+```
+
+**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Bagian A)**
+- **Fungsi & Tujuan:** Menyediakan data *mock* sementara untuk 5 halaman GET baru (`Admin/Quizzes`, `Admin/Dictionary`, `PreviewPath`, `PreviewLesson`, `PreviewQuiz`) di bawah otorisasi `['auth', 'role:admin']` agar tampilan dapat langsung diinspeksi di browser sebelum backend nyata dibuat.
+- **Penjelasan Kode:**
+  - Setiap *closure* mengirim struktur prop identik dengan yang akan dihasilkan `Admin\QuizController`, `Admin\DictionaryController`, dan `PreviewController` di Bagian B.
+  - Pada `/preview`, parameter `?filter=published` sudah langsung memfilter item *mock* di memori agar tombol filter **Semua Status** dan **Hanya Terbit** dapat dicoba secara visual.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query SQL maupun penulisan database; seluruh data *mock* berasal dari array statis PHP sementara.
+
+---
+
+### Task 8.2: Antarmuka Pengelola Kuis Bagian (`Admin/Quizzes.jsx`)
 
 #### Tujuan dan Konsep
 
@@ -476,7 +682,7 @@ export default function Quizzes({
 
 ---
 
-### Task 8.2: Antarmuka Kelola Kamus Mandiri Admin (`Admin/Dictionary.jsx`)
+### Task 8.3: Antarmuka Kelola Kamus Mandiri Admin (`Admin/Dictionary.jsx`)
 
 #### Tujuan dan Konsep
 
@@ -735,7 +941,7 @@ export default function Dictionary({ vocabularies, filters }) {
 
 ---
 
-### Task 8.3: Ekstensi `AppLayout.jsx` & 3 Halaman Mode Pratinjau (`Preview/*`)
+### Task 8.4: 3 Halaman Mode Pratinjau (`Preview/*`) & Ekstensi `AppLayout.jsx`
 
 #### Tujuan dan Konsep
 
@@ -750,155 +956,7 @@ export default function Dictionary({ vocabularies, filters }) {
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
-
-Perbarui `resources/js/Layouts/AppLayout.jsx` dalam empat potongan berjangkar berikut:
-
-**a. Impor ikon `Eye` dari `lucide-react`:**
-
-```jsx
-import {
-    BookOpen,
-    BookMarked,
-    User,
-    // + TAMBAHKAN ikon Mode Pratinjau
-    Eye,
-    LayoutDashboard,
-    Layers,
-```
-
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (impor `Eye`)**
-- **Fungsi & Tujuan:** Mengimpor ikon `Eye` dari `lucide-react` untuk item navigasi Pratinjau Admin dan banner sticky Mode Pratinjau.
-- **Penjelasan Kode:** Mengimpor `Eye` bersama ikon navigasi lain agar *tree-shaking* Vite tetap ringkas.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau transaksi database; hanya impor komponen ikon React.
-
-**b. Tambah item `Pratinjau` (tab bawah mobile) dan `Mode Pratinjau` (sidebar) pada cabang `role === 'admin'` di `getNavConfig()`:**
-
-```jsx
-function getNavConfig(role) {
-    if (role === 'admin') {
-        return {
-            sectionLabel: 'PANEL ADMIN',
-            mobileTabs: [
-                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
-                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
-                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
-                // + TAMBAHKAN tab Pratinjau sebagai tab ke-4 mobile Admin
-                { label: 'Pratinjau', href: '/preview', match: '/preview', Icon: Eye },
-            ],
-            sidebarItems: [
-                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
-                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
-                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
-                // + TAMBAHKAN item Mode Pratinjau pada sidebar Admin
-                { label: 'Mode Pratinjau', href: '/preview', match: '/preview', Icon: Eye },
-            ],
-        };
-    }
-
-    return {
-        sectionLabel: 'BELAJAR PASAN',
-```
-
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (`getNavConfig`)**
-- **Fungsi & Tujuan:** Melengkapi navigasi Admin menjadi 4 tab bawah mobile dan 4 menu sidebar desktop (`Ringkasan`, `Kurikulum`, `Kamus`, dan `Mode Pratinjau`).
-- **Penjelasan Kode:** Properti `match: '/preview'` menandai item `Mode Pratinjau` tetap aktif baik saat berada di `/preview` maupun sub-rutenya (`/preview/lessons/{id}`, `/preview/quizzes/{id}`). Tidak ada cabang peran lain selain `admin` dan `learner` (*default*).
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query database; konfigurasi dibentuk murni dari `role` pada shared prop `auth.user`.
-
-**c. Tambah props `isPreview` & `previewControls` serta `exitPreviewHref` pada `AppLayout`:**
-
-```jsx
-export default function AppLayout({
-    children,
-    rightRail = null,
-    // + TAMBAHKAN props Mode Pratinjau pada AppLayout
-    isPreview = false,
-    previewControls = null,
-}) {
-    const { url, props } = usePage();
-    const user = props.auth?.user;
-    const flash = props.flash || {};
-    const role = user?.role || 'learner';
-    const nav = getNavConfig(role);
-    // + TAMBAHKAN tujuan tautan Keluar Pratinjau kembali ke Dasbor Admin
-    const exitPreviewHref = '/admin';
-```
-
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (props pratinjau & `exitPreviewHref`)**
-- **Fungsi & Tujuan:** Menambahkan props `isPreview` dan `previewControls` ke komponen `AppLayout` serta menetapkan tujuan keluar Mode Pratinjau kembali ke `/admin`.
-- **Penjelasan Kode:** `isPreview` mengaktifkan banner sticky pengingat *stateless*, `previewControls` menyediakan slot tombol filter dari `PreviewPath.jsx`, dan `exitPreviewHref = '/admin'` mengembalikan Admin ke dasbor utama saat menekan **Keluar Pratinjau**.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada operasi database; tautan keluar menggunakan navigasi GET Inertia standar.
-
-**d. Tambah tombol cepat `Pratinjau` di header mobile `admin` dan banner sticky `isPreview` tepat di atas `<main>`:**
-
-```jsx
-                    <div className="flex items-center gap-2">
-                        {role === 'learner' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-accent text-ink text-xs font-bold">
-                                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                                {user?.total_xp ?? 0} XP
-                            </span>
-                        )}
-                        {/* + TAMBAHKAN tombol cepat Pratinjau di header mobile Admin */}
-                        {role === 'admin' && (
-                            <Link
-                                href="/preview"
-                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-ink hover:bg-surface-soft"
-                            >
-                                <Eye className="w-4 h-4" aria-hidden="true" />
-                                <span>Pratinjau</span>
-                            </Link>
-                        )}
-                        {role === 'admin' && (
-                            <button
-                                type="button"
-                                onClick={handleLogout}
-                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-brand hover:bg-brand-tint"
-                            >
-                                <LogOut className="w-4 h-4" aria-hidden="true" />
-                                <span>Keluar</span>
-                            </button>
-                        )}
-                    </div>
-                </header>
-
-                {/* + TAMBAHKAN banner sticky Mode Pratinjau stateless */}
-                {/* Preview Sticky Banner */}
-                {isPreview && (
-                    <div
-                        role="region"
-                        aria-label="Mode Pratinjau"
-                        className="sticky top-14 md:top-0 z-20 bg-accent-tint border-b-2 border-accent-border px-4 sm:px-6 py-2.5"
-                    >
-                        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                                <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>Mode Pratinjau: progres tidak disimpan</span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                {previewControls}
-                                <Link
-                                    href={exitPreviewHref}
-                                    className="inline-flex items-center justify-center min-h-11 px-3.5 rounded-[12px] bg-surface border border-accent-border text-xs font-bold text-ink hover:bg-surface-soft"
-                                >
-                                    Keluar Pratinjau
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Main Content Container */}
-```
-
-**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (header mobile & banner `isPreview`)**
-- **Fungsi & Tujuan:** Memberikan akses cepat ke Mode Pratinjau di layar kecil untuk Admin serta menampilkan penanda visual permanen (`sticky`) selama Admin berada di `/preview`.
-- **Penjelasan Kode:**
-  - Tombol mobile **Pratinjau** (`min-h-11` ≥ 44px) hanya muncul untuk `role === 'admin'`.
-  - Banner `isPreview` memakai warna token `--color-accent-tint` dan `--color-ink` (kontras WCAG AA terjaga), merender `previewControls` dari `PreviewPath.jsx`, serta menempel tepat di bawah header mobile (`top-14 md:top-0`).
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau transaksi DB pada komponen layout ini; kontrol hanya menavigasi rute Inertia.
-
-##### 2. `resources/js/Pages/Preview/PreviewPath.jsx` `[BARU]`
+##### 1. `resources/js/Pages/Preview/PreviewPath.jsx` `[BARU]`
 
 Buat berkas `resources/js/Pages/Preview/PreviewPath.jsx` dengan isi lengkap berikut:
 
@@ -1116,7 +1174,7 @@ export default function PreviewPath({ units, filter }) {
   - Meneruskan `isPreview`, `previewControls`, dan `rightRail` ke `AppLayout`.
 - **Breakdown Query & Skema/Transaksi:** Tidak ada query atau penulisan DB dari klien; tombol filter hanya memicu navigasi `GET /preview?filter=...`.
 
-##### 3. `resources/js/Pages/Preview/PreviewLesson.jsx` `[BARU]`
+##### 2. `resources/js/Pages/Preview/PreviewLesson.jsx` `[BARU]`
 
 Buat berkas `resources/js/Pages/Preview/PreviewLesson.jsx` dengan isi lengkap berikut:
 
@@ -1444,7 +1502,7 @@ export default function PreviewLesson({ lesson, activities }) {
   - Merender hasil dari `flash?.preview_result` dengan label eksplisit `(Tidak Disimpan)` agar Admin yakin simulasi tidak memengaruhi database.
 - **Breakdown Query & Skema/Transaksi:** Seluruh state langkah dan jawaban bertahan hanya di memori komponen React hingga dikirim ke endpoint *stateless* server.
 
-##### 4. `resources/js/Pages/Preview/PreviewQuiz.jsx` `[BARU]`
+##### 3. `resources/js/Pages/Preview/PreviewQuiz.jsx` `[BARU]`
 
 Buat berkas `resources/js/Pages/Preview/PreviewQuiz.jsx` dengan isi lengkap berikut:
 
@@ -1626,210 +1684,154 @@ export default function PreviewQuiz({ unit, quiz, questions }) {
   - Menghitung `answeredCount` untuk bilah progres `FocusLayout`, menyorot nomor soal yang sudah diisi dengan warna hijau (`bg-success`), serta merender keempat jenis soal.
   - Saat `previewResult.simulated_remedials` tidak kosong, menampilkan daftar maksimal 3 pelajaran prioritas (`Prioritas #{idx + 1} | {r.error_count} kesalahan`).
 - **Breakdown Query & Skema/Transaksi:** Tidak ada query SQL dari klien; evaluasi dikirim ke endpoint *stateless* `POST /preview/quizzes/{unit}/evaluate`.
+##### 4. `resources/js/Layouts/AppLayout.jsx` `[UBAH]`
 
----
+Perbarui `resources/js/Layouts/AppLayout.jsx` dalam empat potongan berjangkar berikut:
 
-### Task 8.4: Rute Mock Sementara & Checkpoint Visual Browser
+**a. Impor ikon `Eye` dari `lucide-react`:**
 
-#### Tujuan dan Konsep
-
-Sebelum membangun controller dan service di Bagian B, kita menambahkan rute `[SEMENTARA / MOCK]` pada `routes/web.php` untuk `/admin/quizzes`, `/admin/kamus`, `/preview`, `/preview/lessons/{lesson}`, dan `/preview/quizzes/{unit}` berisi *mock props* yang sesuai dengan kontrak halaman React di atas. Tujuannya agar seluruh tampilan, kontras warna, tata letak mobile/desktop, modal impor soal, dan banner Mode Pratinjau bisa langsung diverifikasi secara visual di browser.
-
-#### Berkas yang Dibuat atau Diubah
-
-- `routes/web.php` `[SEMENTARA / MOCK]`
-
-#### Langkah dan Kode Lengkap
-
-Perbarui `routes/web.php` sementara dengan dua potongan berikut:
-
-**a. Impor `Inertia` di bagian atas `routes/web.php`:**
-
-```php
-use App\Http\Controllers\WelcomeController;
-use Illuminate\Support\Facades\Route;
-// + TAMBAHKAN sementara untuk mock Inertia::render pada Bagian A
-use Inertia\Inertia;
+```jsx
+import {
+    BookOpen,
+    BookMarked,
+    User,
+    // + TAMBAHKAN ikon Mode Pratinjau
+    Eye,
+    LayoutDashboard,
+    Layers,
 ```
 
-**Penjelasan Kode — `routes/web.php` (Impor `Inertia` Sementara)**
-- **Fungsi & Tujuan:** Memungkinkan closure rute mock di Bagian A memanggil `Inertia::render(...)` langsung tanpa memerlukan controller backend terlebih dahulu.
-- **Penjelasan Kode:** Menambahkan `use Inertia\Inertia;` di bagian impor; baris ini akan dihapus kembali pada Task 8.8 saat rute mock digantikan oleh controller nyata.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query database; hanya deklarasi namespace PHP.
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (impor `Eye`)**
+- **Fungsi & Tujuan:** Mengimpor ikon `Eye` dari `lucide-react` untuk item navigasi Pratinjau Admin dan banner sticky Mode Pratinjau.
+- **Penjelasan Kode:** Mengimpor `Eye` bersama ikon navigasi lain agar *tree-shaking* Vite tetap ringkas.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau transaksi database; hanya impor komponen ikon React.
 
-**b. Tambah rute mock `/admin/quizzes`, `/admin/kamus`, dan grup `/preview/*` pada `routes/web.php`:**
+**b. Tambah item `Pratinjau` (tab bawah mobile) dan `Mode Pratinjau` (sidebar) pada cabang `role === 'admin'` di `getNavConfig()`:**
 
-```php
-    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
-    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
-
-    // [SEMENTARA / MOCK] Rute visual sementara Bagian A — akan diganti pada Bagian B
-    Route::get('/quizzes', function () {
-        $units = [
-            ['id' => 'mock-unit-1', 'title' => 'Sapaan dan Perkenalan Dasar', 'order_number' => 1],
-            ['id' => 'mock-unit-2', 'title' => 'Perkenalan Diri dan Identitas', 'order_number' => 2],
-        ];
-        $unitLessons = [
-            ['id' => 'mock-lesson-1', 'title' => 'Salam Hormat Pasan', 'order_number' => 1],
-            ['id' => 'mock-lesson-2', 'title' => 'Menanyakan Kabar', 'order_number' => 2],
-        ];
-
-        return Inertia::render('Admin/Quizzes', [
-            'units' => $units,
-            'selected_unit_id' => 'mock-unit-1',
-            'unit_lessons' => $unitLessons,
-            'lesson_question_bank' => [
-                [
-                    'lesson_id' => 'mock-lesson-1',
-                    'order_number' => 1,
-                    'title' => 'Salam Hormat Pasan',
-                    'status' => 'published',
-                    'questions' => [
-                        [
-                            'id' => 'mock-lq-1',
-                            'question_type' => 'multiple_choice',
-                            'question_text' => 'Apa arti kata Tabea?',
-                            'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Sampai jumpa']]],
-                            'answer_key' => ['correct_option' => 'A'],
-                            'explanation' => 'Tabea adalah salam hormat Bahasa Pasan.',
-                            'points' => 10,
-                        ],
-                    ],
-                ],
+```jsx
+function getNavConfig(role) {
+    if (role === 'admin') {
+        return {
+            sectionLabel: 'PANEL ADMIN',
+            mobileTabs: [
+                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
+                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
+                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+                // + TAMBAHKAN tab Pratinjau sebagai tab ke-4 mobile Admin
+                { label: 'Pratinjau', href: '/preview', match: '/preview', Icon: Eye },
             ],
-            'selected_quiz' => [
-                'id' => 'mock-quiz-1',
-                'unit_id' => 'mock-unit-1',
-                'title' => 'Kuis Bagian 1: Sapaan Dasar',
-                'description' => 'Evaluasi penguasaan sapaan dan perkenalan.',
-                'passing_score' => 75,
-                'content_version' => 1,
-                'status' => 'draft',
-                'questions' => [
-                    [
-                        'id' => 'mock-qq-1',
-                        'primary_lesson_id' => 'mock-lesson-1',
-                        'primary_lesson_title' => 'Salam Hormat Pasan',
-                        'question_type' => 'multiple_choice',
-                        'question_text' => 'Apa arti kata Tabea?',
-                        'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Pulang']]],
-                        'answer_key' => ['correct_option' => 'A'],
-                        'explanation' => null,
-                        'points' => 10,
-                        'order_number' => 1,
-                    ],
-                ],
+            sidebarItems: [
+                { label: 'Ringkasan', href: '/admin', match: '/admin', exact: true, Icon: LayoutDashboard },
+                { label: 'Kurikulum', href: '/admin/units', matches: ['/admin/units', '/admin/lessons', '/admin/quizzes'], Icon: Layers },
+                { label: 'Kamus', href: '/admin/kamus', match: '/admin/kamus', Icon: BookMarked },
+                // + TAMBAHKAN item Mode Pratinjau pada sidebar Admin
+                { label: 'Mode Pratinjau', href: '/preview', match: '/preview', Icon: Eye },
             ],
-        ]);
-    })->name('quizzes.index');
+        };
+    }
 
-    Route::get('/kamus', function () {
-        return Inertia::render('Admin/Dictionary', [
-            'vocabularies' => [
-                ['id' => 'mock-voc-1', 'pasan_word' => 'Aya', 'indonesian_meaning' => 'Ayam', 'source_note' => 'Tuturan umum', 'validation_status' => 'published'],
-                ['id' => 'mock-voc-2', 'pasan_word' => 'Tabea', 'indonesian_meaning' => 'Salam hormat', 'source_note' => 'Sapaan formal', 'validation_status' => 'draft'],
-            ],
-            'filters' => ['q' => (string) request('q', '')],
-        ]);
-    })->name('dictionary.index');
-});
-
-// [SEMENTARA / MOCK] Grup rute Mode Pratinjau sementara Bagian A — akan diganti pada Bagian B
-Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
-    Route::get('/', function () {
-        $filter = request('filter', 'all') === 'published' ? 'published' : 'all';
-        $lessons = [
-            ['id' => 'mock-lesson-1', 'title' => 'Salam Hormat Pasan', 'order_number' => 1, 'status' => 'published', 'content_version' => 1],
-            ['id' => 'mock-lesson-2', 'title' => 'Menanyakan Kabar', 'order_number' => 2, 'status' => 'draft', 'content_version' => 1],
-        ];
-        if ($filter === 'published') {
-            $lessons = array_values(array_filter($lessons, fn ($l) => $l['status'] === 'published'));
-        }
-
-        return Inertia::render('Preview/PreviewPath', [
-            'filter' => $filter,
-            'units' => [
-                [
-                    'id' => 'mock-unit-1',
-                    'title' => 'Sapaan dan Perkenalan Dasar',
-                    'description' => 'Mengenal salam pembuka dan ungkapan sopan santun.',
-                    'order_number' => 1,
-                    'lessons' => $lessons,
-                    'quiz' => ['id' => 'mock-quiz-1', 'title' => 'Kuis Bagian 1', 'status' => 'draft'],
-                ],
-            ],
-        ]);
-    })->name('path');
-
-    Route::get('/lessons/{lesson}', fn () => Inertia::render('Preview/PreviewLesson', [
-        'lesson' => [
-            'id' => 'mock-lesson-1',
-            'title' => 'Salam Hormat Pasan',
-            'description' => 'Memahami ungkapan sapaan harian.',
-            'objective' => 'Mengucapkan salam hormat dengan tepat.',
-            'status' => 'published',
-            'unit_title' => 'Sapaan dan Perkenalan Dasar',
-        ],
-        'activities' => [
-            [
-                'id' => 'mock-act-1',
-                'activity_type' => 'material',
-                'title' => 'Materi: Tabea',
-                'instruction' => 'Pelajari arti dan contoh penggunaannya.',
-                'order_number' => 1,
-                'material' => [
-                    'content' => 'Kata Tabea dipakai sebagai salam hormat saat menyapa.',
-                    'explanation' => 'Cocok untuk situasi formal maupun santai.',
-                    'vocabularies' => [['id' => 'v1', 'pasan_word' => 'Tabea', 'indonesian_meaning' => 'Salam hormat']],
-                    'examples' => [['id' => 'e1', 'pasan_text' => 'Tabea tuama', 'indonesian_translation' => 'Salam hormat bapak']],
-                ],
-                'questions' => [],
-            ],
-            [
-                'id' => 'mock-act-2',
-                'activity_type' => 'exercise',
-                'title' => 'Latihan 1',
-                'instruction' => 'Pilih jawaban yang paling tepat.',
-                'order_number' => 2,
-                'material' => null,
-                'questions' => [
-                    [
-                        'id' => 'mock-q-1',
-                        'question_type' => 'multiple_choice',
-                        'question_text' => 'Apa arti kata Tabea?',
-                        'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Terima kasih']]],
-                        'points' => 10,
-                        'order_number' => 1,
-                    ],
-                ],
-            ],
-        ],
-    ]))->name('lessons.show');
-
-    Route::get('/quizzes/{unit}', fn () => Inertia::render('Preview/PreviewQuiz', [
-        'unit' => ['id' => 'mock-unit-1', 'title' => 'Sapaan dan Perkenalan Dasar', 'order_number' => 1],
-        'quiz' => ['id' => 'mock-quiz-1', 'title' => 'Kuis Bagian 1', 'description' => 'Simulasi evaluasi akhir bagian.', 'status' => 'draft', 'passing_score' => 75],
-        'questions' => [
-            [
-                'id' => 'mock-pq-1',
-                'question_type' => 'multiple_choice',
-                'question_text' => 'Apa arti kata Tabea?',
-                'question_data' => ['options' => [['id' => 'A', 'label' => 'Salam hormat'], ['id' => 'B', 'label' => 'Tidur']]],
-                'points' => 10,
-                'order_number' => 1,
-                'primary_lesson_title' => 'Salam Hormat Pasan',
-            ],
-        ],
-    ]))->name('quizzes.show');
-});
+    return {
+        sectionLabel: 'BELAJAR PASAN',
 ```
 
-**Penjelasan Kode — `routes/web.php` (`[SEMENTARA / MOCK]` Bagian A)**
-- **Fungsi & Tujuan:** Menyediakan data *mock* sementara untuk 5 halaman GET baru (`Admin/Quizzes`, `Admin/Dictionary`, `PreviewPath`, `PreviewLesson`, `PreviewQuiz`) di bawah otorisasi `['auth', 'role:admin']` agar tampilan dapat langsung diinspeksi di browser sebelum backend nyata dibuat.
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (`getNavConfig`)**
+- **Fungsi & Tujuan:** Melengkapi navigasi Admin menjadi 4 tab bawah mobile dan 4 menu sidebar desktop (`Ringkasan`, `Kurikulum`, `Kamus`, dan `Mode Pratinjau`).
+- **Penjelasan Kode:** Properti `match: '/preview'` menandai item `Mode Pratinjau` tetap aktif baik saat berada di `/preview` maupun sub-rutenya (`/preview/lessons/{id}`, `/preview/quizzes/{id}`). Tidak ada cabang peran lain selain `admin` dan `learner` (*default*).
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query database; konfigurasi dibentuk murni dari `role` pada shared prop `auth.user`.
+
+**c. Tambah props `isPreview` & `previewControls` serta `exitPreviewHref` pada `AppLayout`:**
+
+```jsx
+export default function AppLayout({
+    children,
+    rightRail = null,
+    // + TAMBAHKAN props Mode Pratinjau pada AppLayout
+    isPreview = false,
+    previewControls = null,
+}) {
+    const { url, props } = usePage();
+    const user = props.auth?.user;
+    const flash = props.flash || {};
+    const role = user?.role || 'learner';
+    const nav = getNavConfig(role);
+    // + TAMBAHKAN tujuan tautan Keluar Pratinjau kembali ke Dasbor Admin
+    const exitPreviewHref = '/admin';
+```
+
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (props pratinjau & `exitPreviewHref`)**
+- **Fungsi & Tujuan:** Menambahkan props `isPreview` dan `previewControls` ke komponen `AppLayout` serta menetapkan tujuan keluar Mode Pratinjau kembali ke `/admin`.
+- **Penjelasan Kode:** `isPreview` mengaktifkan banner sticky pengingat *stateless*, `previewControls` menyediakan slot tombol filter dari `PreviewPath.jsx`, dan `exitPreviewHref = '/admin'` mengembalikan Admin ke dasbor utama saat menekan **Keluar Pratinjau**.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada operasi database; tautan keluar menggunakan navigasi GET Inertia standar.
+
+**d. Tambah tombol cepat `Pratinjau` di header mobile `admin` dan banner sticky `isPreview` tepat di atas `<main>`:**
+
+```jsx
+                    <div className="flex items-center gap-2">
+                        {role === 'learner' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-accent text-ink text-xs font-bold">
+                                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                                {user?.total_xp ?? 0} XP
+                            </span>
+                        )}
+                        {/* + TAMBAHKAN tombol cepat Pratinjau di header mobile Admin */}
+                        {role === 'admin' && (
+                            <Link
+                                href="/preview"
+                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-ink hover:bg-surface-soft"
+                            >
+                                <Eye className="w-4 h-4" aria-hidden="true" />
+                                <span>Pratinjau</span>
+                            </Link>
+                        )}
+                        {role === 'admin' && (
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-[12px] text-xs font-semibold text-brand hover:bg-brand-tint"
+                            >
+                                <LogOut className="w-4 h-4" aria-hidden="true" />
+                                <span>Keluar</span>
+                            </button>
+                        )}
+                    </div>
+                </header>
+
+                {/* + TAMBAHKAN banner sticky Mode Pratinjau stateless */}
+                {/* Preview Sticky Banner */}
+                {isPreview && (
+                    <div
+                        role="region"
+                        aria-label="Mode Pratinjau"
+                        className="sticky top-14 md:top-0 z-20 bg-accent-tint border-b-2 border-accent-border px-4 sm:px-6 py-2.5"
+                    >
+                        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 text-sm font-bold text-ink">
+                                <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span>Mode Pratinjau: progres tidak disimpan</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {previewControls}
+                                <Link
+                                    href={exitPreviewHref}
+                                    className="inline-flex items-center justify-center min-h-11 px-3.5 rounded-[12px] bg-surface border border-accent-border text-xs font-bold text-ink hover:bg-surface-soft"
+                                >
+                                    Keluar Pratinjau
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Main Content Container */}
+```
+
+**Penjelasan Kode — `resources/js/Layouts/AppLayout.jsx` (header mobile & banner `isPreview`)**
+- **Fungsi & Tujuan:** Memberikan akses cepat ke Mode Pratinjau di layar kecil untuk Admin serta menampilkan penanda visual permanen (`sticky`) selama Admin berada di `/preview`.
 - **Penjelasan Kode:**
-  - Setiap *closure* mengirim struktur prop identik dengan yang akan dihasilkan `Admin\QuizController`, `Admin\DictionaryController`, dan `PreviewController` di Bagian B.
-  - Pada `/preview`, parameter `?filter=published` sudah langsung memfilter item *mock* di memori agar tombol filter **Semua Status** dan **Hanya Terbit** dapat dicoba secara visual.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query SQL maupun penulisan database; seluruh data *mock* berasal dari array statis PHP sementara.
+  - Tombol mobile **Pratinjau** (`min-h-11` ≥ 44px) hanya muncul untuk `role === 'admin'`.
+  - Banner `isPreview` memakai warna token `--color-accent-tint` dan `--color-ink` (kontras WCAG AA terjaga), merender `previewControls` dari `PreviewPath.jsx`, serta menempel tepat di bawah header mobile (`top-14 md:top-0`).
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau transaksi DB pada komponen layout ini; kontrol hanya menavigasi rute Inertia.
+
 
 #### Checkpoint Visual Browser (Bagian A)
 
@@ -1854,9 +1856,106 @@ Buka browser, login sebagai `admin` (`password123`), lalu periksa daftar visual 
 
 ## Bagian B — Backend Nyata & Integrasi
 
+> **Catatan Alur Top-Down (Bagian B):** Integrasi backend disusun dari gerbang HTTP ke lapisan data: **Rute Nyata (`[UBAH → INTEGRASI BACKEND]`) & Controller → FormRequest / Policy / Middleware → Service (`app/Services/`) → Model / Enum / Migration / Seeder**. **Selesaikan seluruh berkas Bagian B terlebih dahulu** sebelum menjalankan tes otomatis di Bagian C.
+
 Setelah seluruh antarmuka Bagian A terverifikasi secara visual di browser, sekarang kita membangun controller, service, form request, policy, dan middleware backend yang sesungguhnya, lalu mengganti seluruh rute `[SEMENTARA / MOCK]` dengan rute produksi.
 
-### Task 8.5: Controller Kuis Bagian Admin (`Admin\QuizController`)
+### Task 8.5: Integrasi Rute Nyata di `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+
+#### Tujuan dan Konsep
+
+Sekarang seluruh rute `[SEMENTARA / MOCK]` pada `routes/web.php` digantikan dengan rute produksi asli (`admin.quizzes.*`, `admin.quiz-questions.*`, `admin.dictionary.*`, dan `preview.*`) yang terhubung ke `Admin\QuizController`, `Admin\DictionaryController`, dan `PreviewController`.
+
+#### Berkas yang Dibuat atau Diubah
+
+- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+
+#### Langkah dan Kode Lengkap
+
+Perbarui `routes/web.php` dalam tiga potongan berjangkar berikut:
+
+**a. Ganti impor `Inertia\Inertia` sementara dengan impor controller Kuis Admin, Kamus Admin, dan Mode Pratinjau:**
+
+```php
+<?php
+
+use App\Http\Controllers\Admin\DashboardController;
+// + TAMBAHKAN impor controller Kuis & Kamus Admin
+use App\Http\Controllers\Admin\DictionaryController as AdminDictionaryController;
+use App\Http\Controllers\Admin\LessonBuilderController;
+use App\Http\Controllers\Admin\QuizController as AdminQuizController;
+use App\Http\Controllers\Admin\UnitController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Learner\DictionaryController;
+use App\Http\Controllers\Learner\LearningPathController;
+use App\Http\Controllers\Learner\LessonController;
+use App\Http\Controllers\Learner\ProfileController;
+use App\Http\Controllers\Learner\QuizController as LearnerQuizController;
+// + TAMBAHKAN impor controller Mode Pratinjau (dan hapus use Inertia\Inertia;)
+use App\Http\Controllers\PreviewController;
+use App\Http\Controllers\WelcomeController;
+use Illuminate\Support\Facades\Route;
+```
+
+**Penjelasan Kode — `routes/web.php` (Impor Controller Admin 3B & Preview)**
+- **Fungsi & Tujuan:** Mengimpor controller Kuis Admin, Kamus Admin, dan Mode Pratinjau ke `routes/web.php` tanpa konflik nama kelas, sekaligus membersihkan impor `Inertia\Inertia` sementara dari Bagian A.
+- **Penjelasan Kode:** Memakai alias `AdminDictionaryController` dan `AdminQuizController` agar berdampingan aman dengan `Learner\DictionaryController` dan `Learner\QuizController`, serta mengimpor `PreviewController`.
+- **Breakdown Query & Skema/Transaksi:** Deklarasi namespace PHP saja tanpa operasi database.
+
+**b. Ganti rute mock `/quizzes` dan `/kamus` di grup `admin.*` dengan 13 rute backend nyata:**
+
+```php
+    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
+    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
+
+    // ~ UBAH → INTEGRASI BACKEND (ganti rute mock /quizzes & /kamus dengan controller nyata)
+    Route::get('/quizzes', [AdminQuizController::class, 'index'])->name('quizzes.index');
+    Route::post('/quizzes/{quiz}/questions/import', [AdminQuizController::class, 'importQuestions'])->name('quizzes.questions.import');
+    Route::post('/quizzes/{quiz}/questions', [AdminQuizController::class, 'storeQuestion'])->name('quizzes.questions.store');
+    Route::put('/quiz-questions/{question}', [AdminQuizController::class, 'updateQuestion'])->name('quiz-questions.update');
+    Route::delete('/quiz-questions/{question}', [AdminQuizController::class, 'destroyQuestion'])->name('quiz-questions.destroy');
+    Route::post('/quizzes/{quiz}/publish', [AdminQuizController::class, 'publish'])->name('quizzes.publish');
+    Route::post('/quizzes/{quiz}/unpublish', [AdminQuizController::class, 'unpublish'])->name('quizzes.unpublish');
+
+    Route::get('/kamus', [AdminDictionaryController::class, 'index'])->name('dictionary.index');
+    Route::post('/kamus', [AdminDictionaryController::class, 'store'])->name('dictionary.store');
+    Route::put('/kamus/{vocabulary}', [AdminDictionaryController::class, 'update'])->name('dictionary.update');
+    Route::delete('/kamus/{vocabulary}', [AdminDictionaryController::class, 'destroy'])->name('dictionary.destroy');
+    Route::post('/kamus/{vocabulary}/publish', [AdminDictionaryController::class, 'publish'])->name('dictionary.publish');
+    Route::post('/kamus/{vocabulary}/unpublish', [AdminDictionaryController::class, 'unpublish'])->name('dictionary.unpublish');
+});
+```
+
+**Penjelasan Kode — `routes/web.php` (Rute Nyata Kuis & Kamus Admin)**
+- **Fungsi & Tujuan:** Menggantikan rute mock Bagian A dengan seluruh endpoint pengelolaan Kuis Bagian (7 rute) dan Kamus Mandiri Admin (6 rute) di bawah perlindungan `['auth', 'role:admin']`.
+- **Penjelasan Kode:**
+  - Rute `POST /quizzes/{quiz}/questions/import` ditempatkan sebelum `POST /quizzes/{quiz}/questions` agar segmen statis `/import` dicocokkan lebih dulu.
+  - Baik Kuis maupun Kamus menggunakan pasangan endpoint `publish` dan `unpublish` langsung tanpa rute antrean tinjauan.
+- **Breakdown Query & Skema/Transaksi:** Definisi rute HTTP saja; middleware `EnsureUserHasRole` (`role:admin`) dan *route model binding* (`{quiz}`, `{question}`, `{vocabulary}`) dijalankan oleh kernel Laravel sebelum controller dipanggil.
+
+**c. Ganti grup mock `preview.*` dengan 5 rute `PreviewController` khusus `admin`:**
+
+```php
+// ~ UBAH → INTEGRASI BACKEND (ganti grup mock preview.* dengan PreviewController stateless)
+Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
+    Route::get('/', [PreviewController::class, 'path'])->name('path');
+    Route::get('/lessons/{lesson}', [PreviewController::class, 'showLesson'])->name('lessons.show');
+    Route::post('/lessons/{lesson}/evaluate', [PreviewController::class, 'evaluateLesson'])->name('lessons.evaluate');
+    Route::get('/quizzes/{unit}', [PreviewController::class, 'showQuiz'])->name('quizzes.show');
+    Route::post('/quizzes/{unit}/evaluate', [PreviewController::class, 'evaluateQuiz'])->name('quizzes.evaluate');
+});
+```
+
+**Penjelasan Kode — `routes/web.php` (Grup Rute Nyata `preview.*`)**
+- **Fungsi & Tujuan:** Menghubungkan 5 endpoint Mode Pratinjau (`/preview/*`) ke `PreviewController` secara eksklusif bagi pengguna aktif berstatus `admin`.
+- **Penjelasan Kode:** Middleware `['auth', 'role:admin']` memastikan `learner` atau akun nonaktif otomatis ditolak dengan HTTP `403`, sejalan dengan `LessonPolicy::preview()` dan `QuizPolicy::preview()`.
+- **Breakdown Query & Skema/Transaksi:** Seluruh endpoint di grup ini bersifat *stateless*; tidak ada query `INSERT` maupun `UPDATE` ke tabel progres Pelajar.
+
+---
+
+### Task 8.6: Controller Kuis Bagian Admin (`Admin\QuizController`)
 
 #### Tujuan dan Konsep
 
@@ -2144,7 +2243,7 @@ class QuizController extends Controller
 
 ---
 
-### Task 8.6: Service, Validasi & Controller Kamus Admin (`DictionaryService`, `SaveVocabularyRequest`, `Admin\DictionaryController`)
+### Task 8.7: Controller, Validasi & Service Kamus Admin (`Admin\DictionaryController`, `SaveVocabularyRequest`, `DictionaryService`)
 
 #### Tujuan dan Konsep
 
@@ -2162,141 +2261,7 @@ Lapisan backend Kamus Mandiri Admin menjaga aturan isolasi dan validasi berikut:
 
 #### Langkah dan Kode Lengkap
 
-##### 1. `app/Services/DictionaryService.php` `[BARU]`
-
-Buat berkas `app/Services/DictionaryService.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Services;
-
-use App\Enums\ContentStatus;
-use App\Models\Vocabulary;
-
-class DictionaryService
-{
-    public function save(?Vocabulary $entry, array $data): Vocabulary
-    {
-        $attributes = [
-            'pasan_word' => $data['pasan_word'],
-            'indonesian_meaning' => $data['indonesian_meaning'],
-            'source_note' => $data['source_note'] ?? null,
-            'validation_status' => ContentStatus::Draft,
-        ];
-
-        if ($entry === null) {
-            return Vocabulary::create($attributes);
-        }
-
-        $this->ensureEntry($entry);
-        $entry->update($attributes);
-
-        return $entry;
-    }
-
-    public function delete(Vocabulary $entry): void
-    {
-        $this->ensureEntry($entry);
-        $entry->delete();
-    }
-
-    public function publish(Vocabulary $entry): void
-    {
-        $this->ensureEntry($entry);
-        $entry->update(['validation_status' => ContentStatus::Published]);
-    }
-
-    public function unpublish(Vocabulary $entry): void
-    {
-        $this->ensureEntry($entry);
-        $entry->update(['validation_status' => ContentStatus::Draft]);
-    }
-
-    private function ensureEntry(Vocabulary $entry): void
-    {
-        abort_if($entry->first_lesson_id !== null, 404);
-    }
-}
-```
-
-**Penjelasan Kode — `app/Services/DictionaryService.php`**
-- **Fungsi & Tujuan:** Layanan domain khusus untuk mengelola entri kamus mandiri Admin (`first_lesson_id IS NULL`) — meliputi penyimpanan, penghapusan, penerbitan langsung ke Pelajar (`publish`), dan pengembalian ke Draf (`unpublish`).
-- **Penjelasan Kode:**
-  - `save(?Vocabulary $entry, array $data)`: Mengisi atribut dengan `validation_status => ContentStatus::Draft`. Jika `$entry === null`, membuat record baru; jika tidak, memanggil `ensureEntry($entry)` lalu memperbarui baris sehingga entri `published` yang disunting ulang otomatis kembali berstatus `Draft` dan disembunyikan dari Pelajar sampai diterbitkan kembali.
-  - `delete(Vocabulary $entry)`: Memanggil `ensureEntry($entry)` sebelum menghapus baris dari tabel `vocabularies`.
-  - `publish()` & `unpublish()`: Mengubah `validation_status` menjadi `ContentStatus::Published` atau `ContentStatus::Draft` setelah memastikan entri bukan kosakata internal pelajaran.
-  - `ensureEntry(Vocabulary $entry)`: Menolak akses dengan HTTP `404` (`abort_if($entry->first_lesson_id !== null, 404)`) jika entri berasal dari materi pelajaran.
-- **Breakdown Query & Skema/Transaksi:**
-  - `save()`: Menjalankan `INSERT INTO vocabularies` (`Vocabulary::create`) atau `UPDATE vocabularies` (`$entry->update`).
-  - `delete()`: Menjalankan `DELETE FROM vocabularies WHERE id = ?`.
-  - `publish()` & `unpublish()`: Menjalankan pembaruan status tunggal `UPDATE vocabularies SET validation_status = ? WHERE id = ?`.
-
-##### 2. `app/Http/Requests/Admin/SaveVocabularyRequest.php` `[BARU]`
-
-Buat berkas `app/Http/Requests/Admin/SaveVocabularyRequest.php` dengan isi lengkap berikut:
-
-```php
-<?php
-
-namespace App\Http\Requests\Admin;
-
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-
-class SaveVocabularyRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    protected function prepareForValidation(): void
-    {
-        $this->merge([
-            'pasan_word' => trim((string) $this->input('pasan_word', '')),
-            'indonesian_meaning' => trim((string) $this->input('indonesian_meaning', '')),
-        ]);
-    }
-
-    public function rules(): array
-    {
-        $current = $this->route('vocabulary');
-
-        return [
-            'pasan_word' => ['required', 'string', 'max:200'],
-            'indonesian_meaning' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('vocabularies', 'indonesian_meaning')
-                    ->whereNull('first_lesson_id')
-                    ->where('pasan_word', $this->input('pasan_word'))
-                    ->ignore($current?->id),
-            ],
-            'source_note' => ['nullable', 'string', 'max:1000'],
-        ];
-    }
-
-    public function messages(): array
-    {
-        return [
-            'indonesian_meaning.unique' => 'Entri dengan kata dan arti yang sama sudah ada di kamus.',
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Requests/Admin/SaveVocabularyRequest.php`**
-- **Fungsi & Tujuan:** `FormRequest` untuk memvalidasi pembuatan dan pembaruan entri kamus mandiri Admin agar kata Bahasa Pasan dan artinya bersih dari spasi berlebih serta bebas duplikasi.
-- **Penjelasan Kode:**
-  - `prepareForValidation()`: Melakukan `trim()` pada `pasan_word` dan `indonesian_meaning` sebelum aturan `required` dan `unique` dijalankan.
-  - `rules()`: Mengambil parameter rute `$this->route('vocabulary')` untuk pengecualian ID saat operasi `update`, serta menetapkan batas panjang sesuai kolom tabel `vocabularies`.
-  - `messages()`: Memberikan pesan error berbahasa Indonesia saat kombinasi kata dan arti yang identik sudah tersimpan di kamus mandiri.
-- **Breakdown Query & Skema/Transaksi:**
-  - `Rule::unique('vocabularies', 'indonesian_meaning')->whereNull('first_lesson_id')->where('pasan_word', ...)->ignore($current?->id)`: Mengeksekusi query `SELECT COUNT(*)` ke `vocabularies` khusus baris `first_lesson_id IS NULL` agar kosakata materi pelajaran tidak memblokir entri kamus mandiri.
-
-##### 3. `app/Http/Controllers/Admin/DictionaryController.php` `[BARU]`
+##### 1. `app/Http/Controllers/Admin/DictionaryController.php` `[BARU]`
 
 Buat berkas `app/Http/Controllers/Admin/DictionaryController.php` dengan isi lengkap berikut:
 
@@ -2394,10 +2359,143 @@ class DictionaryController extends Controller
 - **Breakdown Query & Skema/Transaksi:**
   - `index()`: Memakai scope `Vocabulary::dictionary()` (`whereNull('first_lesson_id')`) dan mengelompokkan kondisi `OR` pencarian di dalam closure `where(fn ($sub) => ...)` agar filter `first_lesson_id IS NULL` tetap terjaga.
   - Seluruh query tulis didelegasikan ke `DictionaryService`.
+##### 2. `app/Http/Requests/Admin/SaveVocabularyRequest.php` `[BARU]`
+
+Buat berkas `app/Http/Requests/Admin/SaveVocabularyRequest.php` dengan isi lengkap berikut:
+
+```php
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class SaveVocabularyRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'pasan_word' => trim((string) $this->input('pasan_word', '')),
+            'indonesian_meaning' => trim((string) $this->input('indonesian_meaning', '')),
+        ]);
+    }
+
+    public function rules(): array
+    {
+        $current = $this->route('vocabulary');
+
+        return [
+            'pasan_word' => ['required', 'string', 'max:200'],
+            'indonesian_meaning' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('vocabularies', 'indonesian_meaning')
+                    ->whereNull('first_lesson_id')
+                    ->where('pasan_word', $this->input('pasan_word'))
+                    ->ignore($current?->id),
+            ],
+            'source_note' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'indonesian_meaning.unique' => 'Entri dengan kata dan arti yang sama sudah ada di kamus.',
+        ];
+    }
+}
+```
+
+**Penjelasan Kode — `app/Http/Requests/Admin/SaveVocabularyRequest.php`**
+- **Fungsi & Tujuan:** `FormRequest` untuk memvalidasi pembuatan dan pembaruan entri kamus mandiri Admin agar kata Bahasa Pasan dan artinya bersih dari spasi berlebih serta bebas duplikasi.
+- **Penjelasan Kode:**
+  - `prepareForValidation()`: Melakukan `trim()` pada `pasan_word` dan `indonesian_meaning` sebelum aturan `required` dan `unique` dijalankan.
+  - `rules()`: Mengambil parameter rute `$this->route('vocabulary')` untuk pengecualian ID saat operasi `update`, serta menetapkan batas panjang sesuai kolom tabel `vocabularies`.
+  - `messages()`: Memberikan pesan error berbahasa Indonesia saat kombinasi kata dan arti yang identik sudah tersimpan di kamus mandiri.
+- **Breakdown Query & Skema/Transaksi:**
+  - `Rule::unique('vocabularies', 'indonesian_meaning')->whereNull('first_lesson_id')->where('pasan_word', ...)->ignore($current?->id)`: Mengeksekusi query `SELECT COUNT(*)` ke `vocabularies` khusus baris `first_lesson_id IS NULL` agar kosakata materi pelajaran tidak memblokir entri kamus mandiri.
+
+##### 3. `app/Services/DictionaryService.php` `[BARU]`
+
+Buat berkas `app/Services/DictionaryService.php` dengan isi lengkap berikut:
+
+```php
+<?php
+
+namespace App\Services;
+
+use App\Enums\ContentStatus;
+use App\Models\Vocabulary;
+
+class DictionaryService
+{
+    public function save(?Vocabulary $entry, array $data): Vocabulary
+    {
+        $attributes = [
+            'pasan_word' => $data['pasan_word'],
+            'indonesian_meaning' => $data['indonesian_meaning'],
+            'source_note' => $data['source_note'] ?? null,
+            'validation_status' => ContentStatus::Draft,
+        ];
+
+        if ($entry === null) {
+            return Vocabulary::create($attributes);
+        }
+
+        $this->ensureEntry($entry);
+        $entry->update($attributes);
+
+        return $entry;
+    }
+
+    public function delete(Vocabulary $entry): void
+    {
+        $this->ensureEntry($entry);
+        $entry->delete();
+    }
+
+    public function publish(Vocabulary $entry): void
+    {
+        $this->ensureEntry($entry);
+        $entry->update(['validation_status' => ContentStatus::Published]);
+    }
+
+    public function unpublish(Vocabulary $entry): void
+    {
+        $this->ensureEntry($entry);
+        $entry->update(['validation_status' => ContentStatus::Draft]);
+    }
+
+    private function ensureEntry(Vocabulary $entry): void
+    {
+        abort_if($entry->first_lesson_id !== null, 404);
+    }
+}
+```
+
+**Penjelasan Kode — `app/Services/DictionaryService.php`**
+- **Fungsi & Tujuan:** Layanan domain khusus untuk mengelola entri kamus mandiri Admin (`first_lesson_id IS NULL`) — meliputi penyimpanan, penghapusan, penerbitan langsung ke Pelajar (`publish`), dan pengembalian ke Draf (`unpublish`).
+- **Penjelasan Kode:**
+  - `save(?Vocabulary $entry, array $data)`: Mengisi atribut dengan `validation_status => ContentStatus::Draft`. Jika `$entry === null`, membuat record baru; jika tidak, memanggil `ensureEntry($entry)` lalu memperbarui baris sehingga entri `published` yang disunting ulang otomatis kembali berstatus `Draft` dan disembunyikan dari Pelajar sampai diterbitkan kembali.
+  - `delete(Vocabulary $entry)`: Memanggil `ensureEntry($entry)` sebelum menghapus baris dari tabel `vocabularies`.
+  - `publish()` & `unpublish()`: Mengubah `validation_status` menjadi `ContentStatus::Published` atau `ContentStatus::Draft` setelah memastikan entri bukan kosakata internal pelajaran.
+  - `ensureEntry(Vocabulary $entry)`: Menolak akses dengan HTTP `404` (`abort_if($entry->first_lesson_id !== null, 404)`) jika entri berasal dari materi pelajaran.
+- **Breakdown Query & Skema/Transaksi:**
+  - `save()`: Menjalankan `INSERT INTO vocabularies` (`Vocabulary::create`) atau `UPDATE vocabularies` (`$entry->update`).
+  - `delete()`: Menjalankan `DELETE FROM vocabularies WHERE id = ?`.
+  - `publish()` & `unpublish()`: Menjalankan pembaruan status tunggal `UPDATE vocabularies SET validation_status = ? WHERE id = ?`.
 
 ---
 
-### Task 8.7: Policy Pratinjau, Flash Middleware & `PreviewController` (*Stateless*)
+### Task 8.8: `PreviewController` (*Stateless*), Flash Middleware & Verifikasi Policy Pratinjau
 
 #### Tujuan dan Konsep
 
@@ -2412,91 +2510,7 @@ class DictionaryController extends Controller
 
 #### Langkah dan Kode Lengkap
 
-##### 1. Verifikasi `app/Policies/LessonPolicy.php` & `app/Policies/QuizPolicy.php` `[VERIFIKASI]`
-
-Pastikan kedua berkas policy yang dibuat di Modul 07 sudah memiliki method `preview(User $user): bool` yang hanya mengizinkan `UserRole::Admin` aktif (`is_active = true`):
-
-```php
-<?php
-
-namespace App\Policies;
-
-use App\Enums\UserRole;
-use App\Models\User;
-
-class LessonPolicy
-{
-    public function manage(User $user): bool
-    {
-        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
-    }
-
-    public function preview(User $user): bool
-    {
-        return $user->profile?->is_active
-            && $user->profile->role === UserRole::Admin;
-    }
-}
-```
-
-**Penjelasan Kode — `app/Policies/LessonPolicy.php`**
-- **Fungsi & Tujuan:** Menjamin hanya pengguna aktif berstatus `UserRole::Admin` yang berhak mengelola maupun mensimulasikan pelajaran di Mode Pratinjau (`/preview`).
-- **Penjelasan Kode:** `preview(User $user)` memeriksa `$user->profile?->is_active && $user->profile->role === UserRole::Admin` sehingga `learner` maupun akun nonaktif ditolak.
-- **Breakdown Query & Skema/Transaksi:** Mengakses relasi `$user->profile` secara *read-only* tanpa query tulis ke database.
-
-```php
-<?php
-
-namespace App\Policies;
-
-use App\Enums\UserRole;
-use App\Models\User;
-
-class QuizPolicy
-{
-    public function manage(User $user): bool
-    {
-        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
-    }
-
-    public function preview(User $user): bool
-    {
-        return $user->profile?->is_active
-            && $user->profile->role === UserRole::Admin;
-    }
-}
-```
-
-**Penjelasan Kode — `app/Policies/QuizPolicy.php`**
-- **Fungsi & Tujuan:** Menjamin hanya pengguna aktif berstatus `UserRole::Admin` yang berhak mengelola Kuis Bagian maupun mensimulasikannya di Mode Pratinjau.
-- **Penjelasan Kode:** `manage()` dan `preview()` keduanya memverifikasi `is_active` dan `UserRole::Admin` pada profil pengguna terautentikasi.
-- **Breakdown Query & Skema/Transaksi:** Pembacaan relasi `$user->profile` saja tanpa transaksi tulis.
-
-##### 2. `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`
-
-Buka `app/Http/Middleware/HandleInertiaRequests.php`, lalu tambahkan kunci `'preview_result'` tepat di bawah `'quiz_result'` pada array `'flash'` di method `share()`:
-
-```php
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
-                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
-                'lesson_result' => fn () => $request->session()->get('lesson_result'),
-                'quiz_result' => fn () => $request->session()->get('quiz_result'),
-                // + TAMBAHKAN flash key preview_result untuk hasil simulasi Mode Pratinjau stateless
-                'preview_result' => fn () => $request->session()->get('preview_result'),
-            ],
-        ];
-    }
-}
-```
-
-**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php` (penambahan `preview_result`)**
-- **Fungsi & Tujuan:** Membagikan payload hasil evaluasi simulasi dari `PreviewController` ke `PreviewLesson.jsx` dan `PreviewQuiz.jsx` lewat `flash.preview_result` tanpa penyimpanan database.
-- **Penjelasan Kode:** Closure `'preview_result' => fn () => $request->session()->get('preview_result')` dievaluasi *lazy* saat Inertia merender halaman setelah `back()->with('preview_result', [...])`.
-- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau tabel baru; hasil evaluasi hanya hidup sekali pakai di sesi PHP.
-
-##### 3. `app/Http/Controllers/PreviewController.php` `[BARU]`
+##### 1. `app/Http/Controllers/PreviewController.php` `[BARU]`
 
 Buat berkas `app/Http/Controllers/PreviewController.php` dengan isi lengkap berikut:
 
@@ -2769,101 +2783,90 @@ class PreviewController extends Controller
 - **Breakdown Query & Skema/Transaksi:**
   - **Nol `INSERT`/`UPDATE` dan nol transaksi tulis:** Tidak ada model progres (`LessonAttempt`, `QuizAttempt`, `LearnerLessonProgress`, `RemedialAssignment`, `XpTransaction`) yang dipanggil.
   - **Isolasi `answerKey`:** `showLesson()` dan `showQuiz()` tidak memuat relasi `answerKey`; kunci jawaban baru dimuat di server saat `evaluateLesson()` dan `evaluateQuiz()`.
+##### 2. `app/Http/Middleware/HandleInertiaRequests.php` `[UBAH]`
 
----
+Buka `app/Http/Middleware/HandleInertiaRequests.php`, lalu tambahkan kunci `'preview_result'` tepat di bawah `'quiz_result'` pada array `'flash'` di method `share()`:
 
-### Task 8.8: Integrasi Rute Nyata di `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
+```php
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'lesson_feedback' => fn () => $request->session()->get('lesson_feedback'),
+                'lesson_result' => fn () => $request->session()->get('lesson_result'),
+                'quiz_result' => fn () => $request->session()->get('quiz_result'),
+                // + TAMBAHKAN flash key preview_result untuk hasil simulasi Mode Pratinjau stateless
+                'preview_result' => fn () => $request->session()->get('preview_result'),
+            ],
+        ];
+    }
+}
+```
 
-#### Tujuan dan Konsep
+**Penjelasan Kode — `app/Http/Middleware/HandleInertiaRequests.php` (penambahan `preview_result`)**
+- **Fungsi & Tujuan:** Membagikan payload hasil evaluasi simulasi dari `PreviewController` ke `PreviewLesson.jsx` dan `PreviewQuiz.jsx` lewat `flash.preview_result` tanpa penyimpanan database.
+- **Penjelasan Kode:** Closure `'preview_result' => fn () => $request->session()->get('preview_result')` dievaluasi *lazy* saat Inertia merender halaman setelah `back()->with('preview_result', [...])`.
+- **Breakdown Query & Skema/Transaksi:** Tidak ada query atau tabel baru; hasil evaluasi hanya hidup sekali pakai di sesi PHP.
 
-Sekarang seluruh rute `[SEMENTARA / MOCK]` pada `routes/web.php` digantikan dengan rute produksi asli (`admin.quizzes.*`, `admin.quiz-questions.*`, `admin.dictionary.*`, dan `preview.*`) yang terhubung ke `Admin\QuizController`, `Admin\DictionaryController`, dan `PreviewController`.
+##### 3. Verifikasi `app/Policies/LessonPolicy.php` & `app/Policies/QuizPolicy.php` `[VERIFIKASI]`
 
-#### Berkas yang Dibuat atau Diubah
-
-- `routes/web.php` `[UBAH → INTEGRASI BACKEND]`
-
-#### Langkah dan Kode Lengkap
-
-Perbarui `routes/web.php` dalam tiga potongan berjangkar berikut:
-
-**a. Ganti impor `Inertia\Inertia` sementara dengan impor controller Kuis Admin, Kamus Admin, dan Mode Pratinjau:**
+Pastikan kedua berkas policy yang dibuat di Modul 07 sudah memiliki method `preview(User $user): bool` yang hanya mengizinkan `UserRole::Admin` aktif (`is_active = true`):
 
 ```php
 <?php
 
-use App\Http\Controllers\Admin\DashboardController;
-// + TAMBAHKAN impor controller Kuis & Kamus Admin
-use App\Http\Controllers\Admin\DictionaryController as AdminDictionaryController;
-use App\Http\Controllers\Admin\LessonBuilderController;
-use App\Http\Controllers\Admin\QuizController as AdminQuizController;
-use App\Http\Controllers\Admin\UnitController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\Learner\DictionaryController;
-use App\Http\Controllers\Learner\LearningPathController;
-use App\Http\Controllers\Learner\LessonController;
-use App\Http\Controllers\Learner\ProfileController;
-use App\Http\Controllers\Learner\QuizController as LearnerQuizController;
-// + TAMBAHKAN impor controller Mode Pratinjau (dan hapus use Inertia\Inertia;)
-use App\Http\Controllers\PreviewController;
-use App\Http\Controllers\WelcomeController;
-use Illuminate\Support\Facades\Route;
+namespace App\Policies;
+
+use App\Enums\UserRole;
+use App\Models\User;
+
+class LessonPolicy
+{
+    public function manage(User $user): bool
+    {
+        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
+    }
+
+    public function preview(User $user): bool
+    {
+        return $user->profile?->is_active
+            && $user->profile->role === UserRole::Admin;
+    }
+}
 ```
 
-**Penjelasan Kode — `routes/web.php` (Impor Controller Admin 3B & Preview)**
-- **Fungsi & Tujuan:** Mengimpor controller Kuis Admin, Kamus Admin, dan Mode Pratinjau ke `routes/web.php` tanpa konflik nama kelas, sekaligus membersihkan impor `Inertia\Inertia` sementara dari Bagian A.
-- **Penjelasan Kode:** Memakai alias `AdminDictionaryController` dan `AdminQuizController` agar berdampingan aman dengan `Learner\DictionaryController` dan `Learner\QuizController`, serta mengimpor `PreviewController`.
-- **Breakdown Query & Skema/Transaksi:** Deklarasi namespace PHP saja tanpa operasi database.
-
-**b. Ganti rute mock `/quizzes` dan `/kamus` di grup `admin.*` dengan 13 rute backend nyata:**
+**Penjelasan Kode — `app/Policies/LessonPolicy.php`**
+- **Fungsi & Tujuan:** Menjamin hanya pengguna aktif berstatus `UserRole::Admin` yang berhak mengelola maupun mensimulasikan pelajaran di Mode Pratinjau (`/preview`).
+- **Penjelasan Kode:** `preview(User $user)` memeriksa `$user->profile?->is_active && $user->profile->role === UserRole::Admin` sehingga `learner` maupun akun nonaktif ditolak.
+- **Breakdown Query & Skema/Transaksi:** Mengakses relasi `$user->profile` secara *read-only* tanpa query tulis ke database.
 
 ```php
-    Route::post('/lessons/{lesson}/publish', [LessonBuilderController::class, 'publish'])->name('lessons.publish');
-    Route::post('/lessons/{lesson}/unpublish', [LessonBuilderController::class, 'unpublish'])->name('lessons.unpublish');
+<?php
 
-    // ~ UBAH → INTEGRASI BACKEND (ganti rute mock /quizzes & /kamus dengan controller nyata)
-    Route::get('/quizzes', [AdminQuizController::class, 'index'])->name('quizzes.index');
-    Route::post('/quizzes/{quiz}/questions/import', [AdminQuizController::class, 'importQuestions'])->name('quizzes.questions.import');
-    Route::post('/quizzes/{quiz}/questions', [AdminQuizController::class, 'storeQuestion'])->name('quizzes.questions.store');
-    Route::put('/quiz-questions/{question}', [AdminQuizController::class, 'updateQuestion'])->name('quiz-questions.update');
-    Route::delete('/quiz-questions/{question}', [AdminQuizController::class, 'destroyQuestion'])->name('quiz-questions.destroy');
-    Route::post('/quizzes/{quiz}/publish', [AdminQuizController::class, 'publish'])->name('quizzes.publish');
-    Route::post('/quizzes/{quiz}/unpublish', [AdminQuizController::class, 'unpublish'])->name('quizzes.unpublish');
+namespace App\Policies;
 
-    Route::get('/kamus', [AdminDictionaryController::class, 'index'])->name('dictionary.index');
-    Route::post('/kamus', [AdminDictionaryController::class, 'store'])->name('dictionary.store');
-    Route::put('/kamus/{vocabulary}', [AdminDictionaryController::class, 'update'])->name('dictionary.update');
-    Route::delete('/kamus/{vocabulary}', [AdminDictionaryController::class, 'destroy'])->name('dictionary.destroy');
-    Route::post('/kamus/{vocabulary}/publish', [AdminDictionaryController::class, 'publish'])->name('dictionary.publish');
-    Route::post('/kamus/{vocabulary}/unpublish', [AdminDictionaryController::class, 'unpublish'])->name('dictionary.unpublish');
-});
+use App\Enums\UserRole;
+use App\Models\User;
+
+class QuizPolicy
+{
+    public function manage(User $user): bool
+    {
+        return $user->profile?->is_active && $user->profile->role === UserRole::Admin;
+    }
+
+    public function preview(User $user): bool
+    {
+        return $user->profile?->is_active
+            && $user->profile->role === UserRole::Admin;
+    }
+}
 ```
 
-**Penjelasan Kode — `routes/web.php` (Rute Nyata Kuis & Kamus Admin)**
-- **Fungsi & Tujuan:** Menggantikan rute mock Bagian A dengan seluruh endpoint pengelolaan Kuis Bagian (7 rute) dan Kamus Mandiri Admin (6 rute) di bawah perlindungan `['auth', 'role:admin']`.
-- **Penjelasan Kode:**
-  - Rute `POST /quizzes/{quiz}/questions/import` ditempatkan sebelum `POST /quizzes/{quiz}/questions` agar segmen statis `/import` dicocokkan lebih dulu.
-  - Baik Kuis maupun Kamus menggunakan pasangan endpoint `publish` dan `unpublish` langsung tanpa rute antrean tinjauan.
-- **Breakdown Query & Skema/Transaksi:** Definisi rute HTTP saja; middleware `EnsureUserHasRole` (`role:admin`) dan *route model binding* (`{quiz}`, `{question}`, `{vocabulary}`) dijalankan oleh kernel Laravel sebelum controller dipanggil.
+**Penjelasan Kode — `app/Policies/QuizPolicy.php`**
+- **Fungsi & Tujuan:** Menjamin hanya pengguna aktif berstatus `UserRole::Admin` yang berhak mengelola Kuis Bagian maupun mensimulasikannya di Mode Pratinjau.
+- **Penjelasan Kode:** `manage()` dan `preview()` keduanya memverifikasi `is_active` dan `UserRole::Admin` pada profil pengguna terautentikasi.
+- **Breakdown Query & Skema/Transaksi:** Pembacaan relasi `$user->profile` saja tanpa transaksi tulis.
 
-**c. Ganti grup mock `preview.*` dengan 5 rute `PreviewController` khusus `admin`:**
-
-```php
-// ~ UBAH → INTEGRASI BACKEND (ganti grup mock preview.* dengan PreviewController stateless)
-Route::middleware(['auth', 'role:admin'])->prefix('preview')->name('preview.')->group(function () {
-    Route::get('/', [PreviewController::class, 'path'])->name('path');
-    Route::get('/lessons/{lesson}', [PreviewController::class, 'showLesson'])->name('lessons.show');
-    Route::post('/lessons/{lesson}/evaluate', [PreviewController::class, 'evaluateLesson'])->name('lessons.evaluate');
-    Route::get('/quizzes/{unit}', [PreviewController::class, 'showQuiz'])->name('quizzes.show');
-    Route::post('/quizzes/{unit}/evaluate', [PreviewController::class, 'evaluateQuiz'])->name('quizzes.evaluate');
-});
-```
-
-**Penjelasan Kode — `routes/web.php` (Grup Rute Nyata `preview.*`)**
-- **Fungsi & Tujuan:** Menghubungkan 5 endpoint Mode Pratinjau (`/preview/*`) ke `PreviewController` secara eksklusif bagi pengguna aktif berstatus `admin`.
-- **Penjelasan Kode:** Middleware `['auth', 'role:admin']` memastikan `learner` atau akun nonaktif otomatis ditolak dengan HTTP `403`, sejalan dengan `LessonPolicy::preview()` dan `QuizPolicy::preview()`.
-- **Breakdown Query & Skema/Transaksi:** Seluruh endpoint di grup ini bersifat *stateless*; tidak ada query `INSERT` maupun `UPDATE` ke tabel progres Pelajar.
 
 #### Checkpoint Pemeriksaan Sintaks Backend (Bagian B)
 
