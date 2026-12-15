@@ -4,6 +4,8 @@
 
 Selamat datang di panduan pembangunan aplikasi web **PASANKU** dari nol hingga siap diuji dan di-deploy. Tutorial ini disusun dengan pendekatan **3 Increment × Top-Down per Fitur (Frontend-First, Opsi 3)**: pada setiap fitur modul (`01`–`08`), Anda selalu melihat gambaran besar terlebih dahulu — mulai dari kontrak data dummy & rute mock, halaman utama React, lalu turun ke layout dan komponen pendukung — sebelum masuk ke lapisan backend nyata dari rute & controller, validasi/otorisasi, service bisnis, hingga model/migrasi/seeder serta pengujian otomatis Pest 3.
 
+> **Alur Belajar Bertahap (Top-Down Incremental / Walking Skeleton):** Jika Anda ingin mempraktikkan **Increment 1 (Modul 01–03)** secara perlahan lapis demi lapis (1–2 file per langkah dan langsung terlihat di browser di setiap langkah), ikuti peta langkah di [Alur Praktik Top-Down Incremental (Inc 1)](./00b-alur-top-down-incremental-inc1.md).
+
 ---
 
 ## 1. Gambaran Umum PASANKU dan Arsitektur Modern Monolith
