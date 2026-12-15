@@ -1,6 +1,8 @@
-[Daftar Isi](./00-peta-tutorial-dan-persiapan.md) | [Modul 01 (Referensi Penuh)](./01-inc1a-setup-auth-dan-rbac.md)
+[Daftar Isi](./00-peta-tutorial-dan-persiapan.md) | [Folder Panduan Bertahap (Modul 01–03)](./bertahap/README.md) | [Modul 01 (Referensi Penuh)](./01-inc1a-setup-auth-dan-rbac.md)
 
 # Alur Praktik Top-Down Incremental (Walking Skeleton) — Increment 1 (Modul 01–03)
+
+> **Panduan Detail per Modul:** Versi detail dengan potongan kode bertahap tersedia di [`docs/bertahap/`](./bertahap/README.md): [Modul 01](./bertahap/01-inc1a-setup-auth-dan-rbac.md) | [Modul 02](./bertahap/02-inc1b-jalur-belajar-dan-kamus-digital.md) | [Modul 03](./bertahap/03-inc1c-pelajaran-dan-latihan-interaktif.md).
 
 Dokumen ini menyusun ulang langkah praktik **Increment 1** (mulai **Task 1.2** hingga akhir **Modul 03**) dengan pendekatan **Top-Down Incremental (Walking Skeleton)**:
 - Mulai dari versi halaman paling tipis yang **langsung hidup di browser**, lalu tambah lapisan demi lapisan secara mengalir.
